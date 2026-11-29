@@ -522,8 +522,9 @@
   }
 
   /* ---------- 主题 ---------- */
-  function applyTheme() {
-    var t = S.prefs().theme === "dark" ? "dark" : "light";
+  function applyTheme(explicit) {
+    /* explicit：刚从开关上算出来的值。不传就按存着的来（启动、导入时）。 */
+    var t = (explicit || S.prefs().theme) === "dark" ? "dark" : "light";
     document.body.dataset.theme = t;
     applyDaylight(nowMinutes());
     /* 只改文字与提示，别动整块 innerHTML/textContent：
@@ -1227,19 +1228,27 @@
     el.btnReduce.addEventListener("click", function () {
       var off = !S.prefs().reduce;
       S.setPref("reduce", off);
-      /* 先把这一格画对，再让别的控件跟着刷新；别的控件出错也不能拖着它不改 */
-      paintReduce(off);
-      document.body.dataset.reduce = off ? "1" : "0";
+      /* 先后顺序有讲究：paintControls 会按设置把整排重画一遍，它要是读到
+         旧值就会把这一格盖回去。所以它画完，最后再按"这一下点了什么"咬一口，
+         保证眼睛看到的跟手指点的一致。 */
       try {
         paintControls();
       } catch (e) {
         if (root.console && root.console.error) root.console.error(e);
       }
+      paintReduce(off);
+      document.body.dataset.reduce = off ? "1" : "0";
     });
 
     if (el.btnTheme) el.btnTheme.addEventListener("click", function () {
-      S.setPref("theme", S.prefs().theme === "dark" ? "light" : "dark");
-      applyTheme();
+      var next = S.prefs().theme === "dark" ? "light" : "dark";
+      S.setPref("theme", next);
+      /* 按刚算出来的值上色，不等回读：回读要是旧值，点了就跟没点一样 */
+      applyTheme(next);
+      try { paintControls(); } catch (e) {
+        if (root.console && root.console.error) root.console.error(e);
+      }
+      applyTheme(next);
     });
 
     el.btnEdit.addEventListener("click", function () {
