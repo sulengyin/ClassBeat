@@ -55,13 +55,28 @@
 
   function write(k, v) {
     var s = ls();
-    if (!s) { mem[k] = clone(v); return false; }
-    try {
-      s.setItem(k, JSON.stringify(v));
-      delete mem[k];          /* 存住了就以存储为准，别再压着内存那份 */
-      return true;
-    } catch (e) { mem[k] = clone(v); return false; }
+    if (s) {
+      try {
+        s.setItem(k, JSON.stringify(v));
+        /* 真机上有机器 setItem 不报错、却根本没存住（配额将满、只读、被策略
+           接管）。写之前那一句"存储能不能用"的探测只写 1 个字节，探得通不代表
+           存得下。所以写完当场回读一遍：读回来对得上就以存储为准；对不上就把
+           值留在内存里顶着用，让"这一次点下去"立刻生效。 */
+        if (s.getItem(k) != null) { delete mem[k]; return true; }
+      } catch (e) { /* 落到下面留在内存里 */ }
+    }
+    mem[k] = clone(v);
+    return false;
   }
+
+  /* 别的窗口（另一台显示器、编辑器页）改了设置：把内存那份作废，
+     下一次读走存储。注意只在别处写过时清，本窗口自己的写不会被冲掉。 */
+  try {
+    if (root.addEventListener) root.addEventListener("storage", function (e) {
+      if (!e || typeof e.key !== "string") return;
+      if (Object.prototype.hasOwnProperty.call(mem, e.key)) delete mem[e.key];
+    });
+  } catch (e) {}
 
   /* ---------- 日期 ---------- */
   function dayKey(d) {
