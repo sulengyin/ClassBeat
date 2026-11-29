@@ -750,6 +750,12 @@ body[data-theme="dark"] .corner .mi .i-moon{display:none}
   transform:translate(calc((1 - var(--c)) * 9vmin),calc((3 - var(--r)) * 7vmin)) scale(.5);
 }
 .corner .menu .mi:hover{background:rgba(107,86,65,.11)}
+/* 菜单里的"已开启"要单独给一套底色和字色。.mi.on 那套是强调色底 + 浅色字，
+   而菜单项把底色改成了透明，浅色字落在奶油底上整行就没了——连图标一起，
+   因为描边也是 currentColor（0.5.22 真机反馈：点过动效开关后，菜单里
+   「关闭动效」那一格只剩空白）。倒计时按钮带 .on 时同理。 */
+.corner .menu .mi.on{background:rgba(107,86,65,.13);color:var(--ink)}
+.corner .menu .mi.on:hover{background:rgba(107,86,65,.19)}
 .corner.show .menu .mi{opacity:1;transform:none;pointer-events:auto;
   transition-delay:calc((var(--c) + 3 - var(--r)) * 22ms)}
 .corner .menu .mi-wide{grid-column:1 / -1;justify-content:center;margin-top:.3vmin}

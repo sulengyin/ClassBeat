@@ -1471,22 +1471,23 @@ check(document.querySelector(".ep-rows").scrollTop === 77
 global.Store.resetConfig();
 global.Edit.close();
 
-/* ---------- 动效默认关（2026-11-19 真机反馈③） ---------- */
-/* 旧机器没按过开关（无 reduceChosen）：升级后一律进"无动效" */
+/* ---------- 动效默认开（2026-11-29 真机反馈） ---------- */
+/* 没按过开关的机器（无 reduceChosen）：一律按"动效开"，以前存下的
+   reduce=true 也跟着改开——老师没明确关过，就别替他关 */
 global.Store.setPref("cdMode", "all");   /* 顺手存点别的东西，模拟旧偏好 */
-check(global.Store.prefs().reduce === true
-      && global.Store.prefs().reduceChosen === false,
-  "没主动选过时动效默认关（旧偏好迁移）",
-  JSON.stringify(global.Store.prefs()));
-/* 点了「增加动效」才算老师的选择 */
-global.Store.setPref("reduce", false);
 check(global.Store.prefs().reduce === false
-      && global.Store.prefs().reduceChosen === true,
-  "点「增加动效」后动效开，并记住是老师自己选的");
+      && global.Store.prefs().reduceChosen === false,
+  "没主动选过时动效默认开（旧偏好迁移）",
+  JSON.stringify(global.Store.prefs()));
+/* 点了「关闭动效」才算老师的选择 */
 global.Store.setPref("reduce", true);
 check(global.Store.prefs().reduce === true
       && global.Store.prefs().reduceChosen === true,
-  "再点「关闭动效」又回到无动效");
+  "点「关闭动效」后动效关，并记住是老师自己选的");
+global.Store.setPref("reduce", false);
+check(global.Store.prefs().reduce === false
+      && global.Store.prefs().reduceChosen === true,
+  "再点「增加动效」又回到有动效");
 /* 别的偏好不丢 */
 global.Store.setPref("prepLead", 12);
 check(global.Store.prefs().prepLead === 12 && global.Store.prefs().cdMode === "all",

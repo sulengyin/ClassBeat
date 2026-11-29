@@ -1267,9 +1267,10 @@
   }
 
   /* ---------- 偏好 ---------- */
-  /* 动效默认关（2026-11-19 真机反馈③：默认无动效，点「增加动效」才开）。
-     reduceChosen 记录老师是否主动按过开关：没按过的旧机器升级后一律
-     进"无动效"，按过之后才按自己的选择来。其余键（theme、prepLead…）
+  /* 动效默认开（2026-11-29 真机反馈：一进来就该看得见动效，不要老师先去找开关）。
+     reduceChosen 记录老师是否主动按过开关：没按过的机器一律按"动效开"，
+     按过之后才按自己的选择来；以前存下的 reduce=true 也跟着改成开，
+     只有在开关上明确关过动效的机器才保持安静。其余键（theme、prepLead…）
      原样保留。 */
   function prefs() {
     var p = read(KEY.prefs, {}) || {};
@@ -1277,7 +1278,7 @@
     var out = clone(p);
     if (!out || typeof out !== "object") out = {};
     out.cdMode = p.cdMode || "auto";
-    out.reduce = chosen ? p.reduce !== false : true;
+    out.reduce = chosen ? p.reduce !== false : false;
     out.reduceChosen = chosen;
     return out;
   }
