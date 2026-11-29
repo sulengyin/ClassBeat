@@ -1487,7 +1487,7 @@ check(global.Store.prefs().reduce === true
 global.Store.setPref("reduce", false);
 check(global.Store.prefs().reduce === false
       && global.Store.prefs().reduceChosen === true,
-  "再点「增加动效」又回到有动效");
+  "再点「开启动效」又回到有动效");
 /* 别的偏好不丢 */
 global.Store.setPref("prepLead", 12);
 check(global.Store.prefs().prepLead === 12 && global.Store.prefs().cdMode === "all",
