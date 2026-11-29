@@ -127,7 +127,24 @@ const rotations = (arr) => arr.filter((t) => /matrix3d/.test(t)).length;
   });
   page.on("pageerror", (e) => errors.push(String((e && e.message) || e)));
 
+  /* 菜单是从右下角「长出来」的：弹簧 0.36s + 错峰延迟，还在动的时候点，
+     触点会落在半路上。鼠标那边靠 hover 的三百多毫秒把这段等过去了，触摸屏
+     没有 hover，必须显式等按钮停稳（Windows 触摸屏真机上就是这个原因翻车）。 */
+  const waitStable = async (sel, timeout) => {
+    const t0 = Date.now();
+    let prev = null;
+    while (Date.now() - t0 < (timeout || 4000)) {
+      const b = await page.locator(sel).boundingBox().catch(() => null);
+      if (b && prev && Math.abs(b.x - prev.x) < 0.5 && Math.abs(b.y - prev.y) < 0.5 &&
+          Math.abs(b.width - prev.width) < 0.5 && Math.abs(b.height - prev.height) < 0.5) return true;
+      prev = b;
+      await page.waitForTimeout(60);
+    }
+    return false;
+  };
+
   const act = async (sel) => {
+    await waitStable(sel);
     if (sc.touch) await page.tap(sel, { force: true }).catch(() => page.click(sel, { force: true }));
     else await page.click(sel, { force: true });
   };
@@ -163,7 +180,7 @@ const rotations = (arr) => arr.filter((t) => /matrix3d/.test(t)).length;
   /* SPREADS 是三跨页：点两次到末页。第三次点书角是"合书"，不能点。
      翻页有动画，翻的过程中再点会被 guard 丢掉，所以等圆点跳过去再继续。 */
   for (let i = 1; i <= 2; i++) {
-    await page.click("#cbCorner", { force: true }).catch(() => {});
+    await act("#cbCorner").catch(() => {});
     const ok = await page.waitForFunction((t) =>
       [...document.querySelectorAll("#guideDots i")].findIndex((d) => d.classList.contains("on")) === t,
       i, { timeout: 6000 }).then(() => true).catch(() => false);
