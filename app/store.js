@@ -32,8 +32,14 @@
   }
 
   function read(k, def) {
+    /* 本次运行里改过的键，以内存那份为准。存储写不进去时（配额满、只读环境、
+       存储被策略清空）write() 只能把值留在 mem 里；这里要是只认 localStorage，
+       老师刚点的开关下一次读就变回旧值——看起来就是"点了没反应"。
+       ls() 的探测只写 1 个字节，配额将满时它能过、真正的设置在写入时被拒，
+       所以"探测成功"不等于"能存住"（0.5.22 真机反馈）。 */
+    if (Object.prototype.hasOwnProperty.call(mem, k)) return clone(mem[k]);
     var s = ls();
-    if (!s) return mem[k] !== undefined ? clone(mem[k]) : clone(def);
+    if (!s) return clone(def);
     var raw = null;
     try { raw = s.getItem(k); } catch (e) { return clone(def); }
     if (!raw) return clone(def);
@@ -50,8 +56,11 @@
   function write(k, v) {
     var s = ls();
     if (!s) { mem[k] = clone(v); return false; }
-    try { s.setItem(k, JSON.stringify(v)); return true; }
-    catch (e) { mem[k] = clone(v); return false; }
+    try {
+      s.setItem(k, JSON.stringify(v));
+      delete mem[k];          /* 存住了就以存储为准，别再压着内存那份 */
+      return true;
+    } catch (e) { mem[k] = clone(v); return false; }
   }
 
   /* ---------- 日期 ---------- */
