@@ -257,7 +257,15 @@ const rotations = (arr) => arr.filter((t) => /matrix3d/.test(t)).length;
 
   const bad = results.filter((r) => !r.ok);
   console.log(`\n场景 ${key}：${results.length - bad.length}/${results.length} 通过`);
-  bad.forEach((r) => console.log("  未通过：" + r.name + (r.detail ? "  · " + r.detail : "")));
+  if (bad.length) {
+    bad.forEach((r) => console.log("  未通过：" + r.name + (r.detail ? "  · " + r.detail : "")));
+    /* 日志要登录才能下载，annotation 不用——把失败项推到 Actions 页面上，
+       一条一条点得开。 */
+    console.log("::error::[" + key + "] " + bad.length + " 项未通过：" +
+      bad.map((r) => r.name + (r.detail ? "（" + r.detail + "）" : "")).join("；"));
+  } else {
+    console.log("::notice::[" + key + "] 全部 " + results.length + " 项通过");
+  }
 
   await browser.close();
   process.exit(bad.length ? 1 : 0);
