@@ -1007,6 +1007,20 @@
   }
   function closeCdDialog() { if (el.cdModal) el.cdModal.hidden = true; }
 
+  /* 动效开关这一格只画它自己，文案跟状态成对：关着的时候写「开启动效」，
+     开着的时候写「关闭动效」，老师点之前就知道会变成什么。
+     点的时候直接调它，不等整块 paintControls：整块里还有倒计时、主题这些
+     控件，任何一个出错都会把这一格卡在旧字上，看起来像按钮坏了（真机反馈：
+     点「关闭动效」那块字不动）。只改标签文字——按钮里还有图标，整块
+     textContent 会把 svg 一起抹掉。 */
+  function paintReduce(off) {
+    if (!el.btnReduce) return;
+    var label = el.btnReduce.querySelector(".mi-t");
+    if (!label) return;
+    label.textContent = off ? "开启动效" : "关闭动效";
+    el.btnReduce.classList.toggle("on", !off);
+  }
+
   function paintControls() {
     var p = S.prefs();
     /* 2026-11-20 图标化：倒计时按钮不再占文字，状态写进悬停提示 */
@@ -1016,14 +1030,7 @@
     el.btnCd.dataset.tip = cdTip;
     el.btnCd.setAttribute("aria-label", cdTip);
     el.btnCd.classList.toggle("on", !!picks || (p.cdMode || "auto") !== "auto");
-    /* 2026-11-19 真机反馈③：默认无动效。亮起表示「动效开着」；
-     文案跟着状态走，点一下就是切到另一边。
-     注意只改标签文字：按钮里还有图标，整块 textContent 会把 svg 抹掉。 */
-    if (el.btnReduce) {
-      var reduceLabel = el.btnReduce.querySelector(".mi-t") || el.btnReduce;
-      reduceLabel.textContent = p.reduce ? "增加动效" : "关闭动效";
-      el.btnReduce.classList.toggle("on", !p.reduce);
-    }
+    paintReduce(!!p.reduce);
     document.body.dataset.reduce = p.reduce ? "1" : "0";
     applyTheme();
   }
@@ -1218,8 +1225,16 @@
     });
 
     el.btnReduce.addEventListener("click", function () {
-      S.setPref("reduce", !S.prefs().reduce);
-      paintControls();
+      var off = !S.prefs().reduce;
+      S.setPref("reduce", off);
+      /* 先把这一格画对，再让别的控件跟着刷新；别的控件出错也不能拖着它不改 */
+      paintReduce(off);
+      document.body.dataset.reduce = off ? "1" : "0";
+      try {
+        paintControls();
+      } catch (e) {
+        if (root.console && root.console.error) root.console.error(e);
+      }
     });
 
     if (el.btnTheme) el.btnTheme.addEventListener("click", function () {
