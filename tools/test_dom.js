@@ -55,6 +55,10 @@ class El {
   set innerHTML(v) { this.children = []; this._text = v == null ? "" : String(v); }
   get innerHTML() { return this._text; }
   get offsetWidth() { return 100; }
+  /* 说明书翻页要按书的矩形算拖动方向和书角位置，桩里给一块固定画布 */
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 1600, height: 900, right: 1600, bottom: 900 };
+  }
   appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
   insertBefore(c, ref) {
     c.parentNode = this;
@@ -125,16 +129,16 @@ const document = {
 
 /* 主屏骨架：与 index.html 的 id 对齐 */
 const BTN_IDS = new Set(["warn-title", "btn-help", "btn-min", "btn-exit",
-  "exitCancel", "exitGo", "guideSkip", "guideNext", "helpClose", "helpCloseBtn", "helpPhone",
-  "cdAuto", "cdDone"]);
+  "exitCancel", "exitGo", "guideSkip", "guideNext", "guidePrev",
+  "cbCorner", "cbCornerPrev", "cdAuto", "cdDone"]);
 ["cls", "date", "clock", "sec", "main", "band", "bandText", "stageTip", "spine", "heroMain", "heroSub", "heroTask", "after", "chips",
  "duty", "dutyDetail", "warn", "warn-title", "warn-text", "corner", "menu",
  "btn-cd", "btn-full", "btn-reduce", "btn-edit", "btn-gear", "btn-demo", "btn-theme", "btn-phone",
  "btn-update", "update-dot", "btn-help", "btn-min", "btn-exit",
  "exitModal", "exitCancel", "exitGo", "exitText",
- "guideModal", "guideTitle", "guideText", "guideDots", "guideSkip", "guideNext",
+ "guideModal", "cbBook", "cbLeft", "cbRight", "cbLeaf", "cbLeafFront", "cbLeafBack",
+ "cbCorner", "cbCornerPrev", "guideDots", "guideSkip", "guideNext", "guidePrev",
  "cdModal", "cdList", "cdAuto", "cdDone",
- "helpModal", "helpClose", "helpCloseBtn", "helpPhone",
  "qr-panel", "qr-url", "qr-empty", "qr-close",
  "qr-copy-row", "qr-copy", "qr-copied", "qr-change",
  "msgModal", "msgCard", "msgContent", "msgBody", "msgTitle", "msgTime", "msgClose",
@@ -186,6 +190,10 @@ global.localStorage = {
 };
 global.location = { search: "?t=11:10&date=2026-11-05" };
 global.matchMedia = () => ({ matches: false });
+/* 说明书翻页把 pointermove/pointerup 挂在 window 上（拖出书外也要收得到），
+   浏览器里 window 本来就有这两个方法，桩里补成空实现即可 */
+global.addEventListener = () => {};
+global.removeEventListener = () => {};
 
 /* 教室消息服务：测试环境里当作"不存在"，验证降级路径不报错 */
 global.fetch = () => Promise.reject(new Error("no hub"));
@@ -2307,21 +2315,36 @@ global.Remote.info.phone = "";
         cdChunk.indexOf('<span class="mi-t">倒计时</span>') > 0,
     "倒计时项显示固定标签，状态靠高亮", cdChunk.slice(0, 60));
 
-  /* 首次引导：第一次打开弹出、走完或跳过后写 localStorage 不再来 */
+  /* 首次引导：一本左右摊开的说明书，第一次打开自动翻开；
+     跳过或读完写 localStorage，下次不再来 */
   const guideModal = document.getElementById("guideModal");
-  check(guideModal.hidden === false, "第一次打开弹出 4 步引导");
-  check(document.getElementById("guideTitle").textContent === "这块屏自己会走",
-    "引导第一步讲这块屏", document.getElementById("guideTitle").textContent);
+  const cbLeft = document.getElementById("cbLeft");
+  const cbRight = document.getElementById("cbRight");
+  /* 桩里 setTimeout / requestAnimationFrame 都是空实现，翻页动画没法同步走完；
+     这里按「老师关掉了动效」跑，验的是开合与写入这条逻辑，不是动画本身 */
+  global.Store.setPref("reduce", true);
+  check(guideModal.hidden === false, "第一次打开弹出说明书");
+  check(cbLeft.textContent.includes("CLASSBEAT · 使用说明"),
+    "左页是扉页（书名 + 目录）", cbLeft.textContent.slice(0, 40));
+  check(cbRight.textContent.includes("这块屏自己会走"),
+    "右页是第一讲「这块屏自己会走」", cbRight.textContent.slice(0, 40));
   document.getElementById("guideSkip")._h.click();
   check(guideModal.hidden === true && localStorage.getItem("cb-guide-v1") === "1",
-    "跳过引导后写 localStorage，不再出现");
+    "跳过说明书后写 localStorage，不再出现");
 
-  /* 帮助入口在⋯菜单里，能开能关 */
-  const helpModal = document.getElementById("helpModal");
+  /* 使用帮助就是这本书本身：从⋯菜单打开，还能接着往后翻 */
   document.getElementById("btn-help")._h.click();
-  check(helpModal.hidden === false, "⋯→使用帮助能打开帮助页");
-  document.getElementById("helpClose")._h.click();
-  check(helpModal.hidden === true, "帮助页能关掉");
+  check(guideModal.hidden === false, "⋯→使用帮助重新翻开说明书");
+  check(cbRight.textContent.includes("这块屏自己会走"), "帮助从扉页看起，不是另写一份文字");
+  document.getElementById("guideNext")._h.click();
+  check(cbLeft.textContent.includes("右下角四个图标")
+        && cbRight.textContent.includes("「⋯」菜单收着别的"),
+    "翻一页到第二跨页：左 02 右 03", cbLeft.textContent.slice(0, 40));
+  check(document.getElementById("guidePrev").disabled === false
+        && !document.getElementById("cbCornerPrev").classList.contains("off"),
+    "翻过一页后「上一页」按钮与左书角都可用");
+  document.getElementById("guideSkip")._h.click();
+  check(guideModal.hidden === true, "帮助能关掉");
 
   /* 退出确认：kiosk 会压掉系统 confirm，必须用页面自己的弹层；
      没有本地服务时把出路说清楚，而不是静默失败 */
