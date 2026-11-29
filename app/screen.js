@@ -953,12 +953,10 @@
   }
 
   function reduced() {
-    var p = S.prefs();
-    if (p.reduce) return true;
-    if (p.reduceChosen) return false;  /* 老师主动选过，别被系统设置压住 */
-    try {
-      return root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch (e) { return false; }
+    /* 只看老师自己按的开关，不问系统的 prefers-reduced-motion：一体机上
+       Windows 动画常被省电策略或统一下发关着，跟着它走，屏上就一点动效
+       都没有（0.5.20 在真机上就是这个结果）。 */
+    return !!S.prefs().reduce;
   }
 
   /* ---------- 控制 ---------- */
