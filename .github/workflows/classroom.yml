@@ -1,0 +1,111 @@
+name: 教室大屏检查
+
+# 在真的 Windows 虚拟机上，用自带的 Edge 打开"老师拿到的那份单文件"，
+# 把一体机上容易出问题的几种状态各跑一遍。
+#
+# 为什么不在 CI（ubuntu）里做：这两次真机反馈都不在"代码对不对"上——
+#   0.5.20：一体机系统动画关着，说明书的立体书一动不动；
+#   0.5.22：一体机存储写不进去还不报错，点开关、换主题全都"点了没反应"。
+# 这两种状态在 Linux headless 上复现不出来，只能到真内核 + 真 input 上跑。
+#
+# 触发：
+#   · 手动（推荐）：填版本号，跑一遍发布产物
+#   · 推 classroom-check 分支：改动本工作流时先在这里验
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "要检查的发布版本（不带 v）"
+        required: true
+        default: "0.5.22"
+      repeats:
+        description: "每个场景跑几遍（看稳定性）"
+        required: true
+        default: "2"
+        type: choice
+        options: ["1", "2", "3"]
+  push:
+    branches: [classroom-check]
+
+concurrency:
+  group: classroom-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  classroom:
+    name: ${{ matrix.scenario }} #${{ matrix.repeat }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        # 一体机上真会遇到的六种状态
+        scenario:
+          - normal          # 常规：系统动画开
+          - sysmotion-off   # 系统动画关（教室最常见，0.5.20 就栽在这）
+          - storage-quota   # 存储满：setItem 抛 QuotaExceededError
+          - storage-silent  # 存储不报错也不存（0.5.22 真机）
+          - touch           # 触摸屏：只有 touch 事件
+          - small-screen    # 老一体机 1366×768
+        repeat: [1, 2]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      # 只用库里已经带的 @playwright/test 驱动系统自带的 Edge，
+      # 不下载浏览器（省 300MB，也避免 CDN 抽风拖垮整条流水线）
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 取发布版单文件
+        shell: pwsh
+        run: |
+          $v = "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = "0.5.22" }
+          $url = "https://github.com/sulengyin/ClassBeat/releases/download/v$v/classbeat-$v-single.html"
+          Write-Host "下载：$url"
+          Invoke-WebRequest -Uri $url -OutFile "classbeat-single.html" -UseBasicParsing
+          $len = (Get-Item "classbeat-single.html").Length
+          Write-Host "大小：$([math]::Round($len/1kb)) KB"
+          if ($len -lt 500kb) { throw "单文件太小，八成下错了：$len 字节" }
+
+      - name: 教室环境检查（${{ matrix.scenario }}）
+        shell: pwsh
+        env:
+          CB_SCENARIO: ${{ matrix.scenario }}
+          CB_SHOTS: classroom-shots
+        run: node tools/check_classroom.js classbeat-single.html
+
+      - name: 截图存档
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: classroom-${{ matrix.scenario }}-${{ matrix.repeat }}
+          path: classroom-shots/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # 汇总：六种状态、每种两遍，任意一条红就在这里点出来，
+  # 免得在 12 个 job 里翻
+  summary:
+    name: 汇总
+    needs: classroom
+    if: always()
+    runs-on: windows-2022
+    steps:
+      - name: 结论
+        shell: pwsh
+        run: |
+          if ("${{ needs.classroom.result }}" -eq "success") {
+            Write-Host "::notice::教室环境检查全部通过（六个场景 × 两遍）"
+          } else {
+            Write-Host "::error::教室环境检查有场景未通过，见上方各 job"
+            exit 1
+          }
