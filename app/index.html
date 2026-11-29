@@ -811,50 +811,313 @@ body[data-reduce="1"] .corner .menu{transition:none!important}
 .cd-foot button:hover{color:var(--ink)}
 .cd-foot button.primary{background:var(--accent);border-color:var(--accent);color:var(--band-ink)}
 
-/* ---------- 首次引导：只在第一次见到这块屏时出现一次 ---------- */
+/* ---------- 首次引导：一本左右摊开的说明书 ----------
+   打开后是真正的双页：左页 + 右页 + 中间书脊；翻页时只有一张叶子
+   绕书脊旋转，正反面交替可见。色板全部取自 ClassBeat 自身主题，
+   与编辑册是同一套视觉语言，不引入外部配色。 */
+
+/* 打开时就是摊开的双页：左页、右页、中间书脊 */
 .guide-modal{
-  position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;
-  background:rgba(30,20,12,.58);padding:4vmin;
+  position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2.4vmin;
+  background:rgba(30,20,12,.62);padding:3vmin 4vmin;
 }
 .guide-modal[hidden]{display:none}
-.guide-card{
-  background:var(--cream);border:.24vmin solid var(--line);border-radius:1.6vmin;
-  padding:3.4vmin 4vmin;max-width:72vmin;text-align:center;
+/* 合到最后：整层淡出，书同时微微收拢，不硬切回大屏 */
+.guide-modal{transition:opacity .24s ease}
+.guide-modal.book-out{opacity:0}
+.guide-modal.book-out .cb-book{
+  transform-origin:50% 50%;transform:scale(.96);transition:transform .24s ease;
 }
-.guide-card h3{margin:0 0 1.6vmin;font:900 2.8vmin/1.3 inherit;color:var(--ink)}
-.guide-card p{margin:0 0 2.6vmin;font:500 2vmin/1.7 inherit;color:var(--ink-2)}
-.guide-dots{display:flex;gap:1vmin;justify-content:center;margin-bottom:2.4vmin}
-.guide-dots i{width:1.2vmin;height:1.2vmin;border-radius:50%;background:var(--line)}
-.guide-dots i.on{background:var(--accent)}
-.guide-actions{display:flex;gap:1.6vmin;justify-content:center}
-.guide-actions button{
-  font:700 1.9vmin/1 inherit;padding:1.2vmin 2.8vmin;border-radius:1vmin;
-  border:.24vmin solid var(--line);background:transparent;color:var(--ink-2);cursor:pointer;
-}
-.guide-actions button.primary{background:var(--accent);border-color:var(--accent);color:var(--band-ink)}
+.cb-stage{position:relative;display:flex;flex-direction:column;align-items:center;gap:2.4vmin}
 
-/* ---------- 使用帮助：⋯菜单随时打开，讲清楚这块屏怎么用 ---------- */
-.help-modal{
-  position:fixed;inset:0;z-index:96;display:flex;align-items:flex-start;justify-content:center;
-  background:rgba(30,20,12,.58);padding:4vmin;overflow:auto;
+/* 整本书：16:9 大屏里保持左右两页同时可见 */
+.cb-book{
+  position:relative;width:min(150vmin,92vw);height:min(84vmin,72vh);
+  perspective:180vmin;perspective-origin:50% 50%;
 }
-.help-modal[hidden]{display:none}
-.help-card{
-  background:var(--cream);border:.24vmin solid var(--line);border-radius:1.6vmin;
-  padding:3vmin 4vmin;max-width:96vmin;width:100%;text-align:left;
+.cb-book::before{
+  content:"";position:absolute;left:-5vmin;right:-5vmin;bottom:-5vmin;height:9vmin;
+  background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,0) 72%);
+  z-index:-2;pointer-events:none;
 }
-.help-card h2{
-  margin:0 0 1.6vmin;font:900 2.8vmin/1.3 inherit;color:var(--ink);
-  display:flex;align-items:center;justify-content:space-between;
+/* 外露书板边框 */
+.cb-board{
+  position:absolute;inset:-1.7vmin;z-index:-1;box-sizing:border-box;
+  background:#241A13;border:.5vmin solid #4A3626;border-radius:2vmin;
+  box-shadow:inset 0 0 0 .3vmin rgba(255,214,79,.16),0 3vmin 7vmin rgba(0,0,0,.42);
 }
-.help-card h4{margin:2.4vmin 0 .8vmin;font:900 2.1vmin/1.4 inherit;color:var(--ink)}
-.help-card p{margin:0 0 1.2vmin;font:500 1.8vmin/1.7 inherit;color:var(--ink-2)}
-.help-card .help-x{font:700 2.4vmin/1 inherit;border:0;background:transparent;color:var(--ink-2);cursor:pointer;padding:0 .6vmin}
-.help-card .help-x:hover{color:var(--ink)}
-.help-actions{display:flex;gap:1.6vmin;margin-top:2vmin}
-.help-actions button{
-  font:700 1.9vmin/1 inherit;padding:1.2vmin 2.8vmin;border-radius:1vmin;
-  border:.24vmin solid var(--line);background:var(--cream);color:var(--ink-2);cursor:pointer;
+
+/* 左右两页：暖白极淡纹理 + 靠书脊的装订暗部 + 外侧多层纸叠 */
+.cb-page{
+  position:absolute;top:0;height:100%;width:50%;box-sizing:border-box;
+  background:#FFF8E7;
+  background-image:
+    repeating-linear-gradient(0deg,rgba(58,42,30,.017) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(90deg,rgba(58,42,30,.013) 0 1px,transparent 1px 4px),
+    radial-gradient(circle at 50% 45%,rgba(255,255,255,.55),rgba(255,255,255,0) 78%);
+  color:#31231A;overflow:hidden;z-index:1;
+}
+.cb-page-left{
+  left:0;padding:4.2vmin 6.4vmin 4.2vmin 4.4vmin;
+  border-radius:1.4vmin 0 0 1.4vmin;
+  box-shadow:inset -3.4vmin 0 4.2vmin -3.4vmin rgba(58,42,30,.34),
+             -.25vmin 0 0 #EADCB9,-.5vmin 0 0 #DFCEA8,-.8vmin 0 0 #CDB890;
+}
+.cb-page-right{
+  left:50%;padding:4.2vmin 4.4vmin 4.2vmin 6.4vmin;
+  border-radius:0 1.4vmin 1.4vmin 0;
+  box-shadow:inset 3.4vmin 0 4.2vmin -3.4vmin rgba(58,42,30,.34),
+             .25vmin 0 0 #EADCB9,.5vmin 0 0 #DFCEA8,.8vmin 0 0 #CDB890;
+}
+/* 书脊暗部渐变 */
+.cb-spine{
+  position:absolute;left:50%;top:0;bottom:0;width:5vmin;
+  transform:translateX(-50%);z-index:4;pointer-events:none;
+  background:linear-gradient(to right,
+    rgba(58,42,30,0) 0%,rgba(58,42,30,.18) 26%,
+    rgba(36,26,19,.68) 50%,rgba(58,42,30,.18) 74%,rgba(58,42,30,0) 100%);
+}
+.cb-spine::after{
+  content:"";position:absolute;left:50%;top:0;bottom:0;width:.35vmin;
+  transform:translateX(-50%);
+  background:linear-gradient(to bottom,rgba(255,214,79,.55),rgba(255,214,79,.12));
+}
+/* 翻页时随角度增强的书脊阴影 */
+.cb-flip-shadow{
+  position:absolute;left:50%;top:5%;height:90%;width:44%;z-index:2;
+  transform:translateX(-50%);pointer-events:none;
+  background:linear-gradient(to right,rgba(0,0,0,0),rgba(58,42,30,.52));
+  filter:blur(1.4vmin);opacity:var(--bend,0);
+}
+
+/* 每页版式：章节号 + 标题 → 图示 → 说明 → 一句话 → 页脚 */
+.cb-inner{position:relative;height:100%;display:flex;flex-direction:column;z-index:2}
+.cb-head{
+  display:flex;align-items:center;justify-content:space-between;gap:2vmin;
+  font-size:1.6vmin;font-weight:800;letter-spacing:.16em;color:#9A836C;
+  padding-bottom:1.4vmin;border-bottom:.18vmin solid rgba(58,42,30,.16);
+}
+.cb-folio{font-size:2.2vmin;color:#B49A76;letter-spacing:.06em}
+.cb-art{
+  margin:2.6vmin 0 1.8vmin;height:11vmin;display:flex;align-items:center;justify-content:center;
+  color:#C99B2E;background:radial-gradient(circle at 50% 50%,rgba(255,214,79,.2),transparent 70%);
+  border-radius:1.2vmin;flex:none;
+}
+.cb-art svg{width:9vmin;height:9vmin}
+.cb-title{margin:0 0 1.3vmin;font:900 3.3vmin/1.25 inherit;color:#31231A}
+.cb-desc{margin:0;font:500 2.05vmin/1.75 inherit;color:#6B5545}
+.cb-note{
+  margin-top:auto;padding:1.2vmin 1.6vmin;border-left:.45vmin solid #FFD64F;
+  background:rgba(255,214,79,.12);font:600 1.75vmin/1.6 inherit;color:#6B5545;
+  border-radius:0 .8vmin .8vmin 0;
+}
+.cb-foot{
+  margin-top:1.5vmin;padding-top:1.2vmin;border-top:.18vmin solid rgba(58,42,30,.14);
+  font:600 1.5vmin/1 inherit;color:#A08A73;letter-spacing:.08em;
+}
+/* 扉页与结尾页用不同版式 */
+.cb-inner-front,.cb-inner-back{justify-content:center}
+.cb-kicker{font-size:1.7vmin;letter-spacing:.24em;color:#9A836C;font-weight:800;margin-bottom:2vmin}
+.cb-big{font:900 5.2vmin/1.18 inherit;color:#31231A;margin-bottom:1.8vmin}
+.cb-rule{width:8vmin;height:.5vmin;background:#FFD64F;border-radius:1vmin;margin-bottom:2.4vmin;flex:none}
+.cb-toc{margin:2.2vmin 0 0;padding:0;list-style:none;counter-reset:toc}
+.cb-toc li{counter-increment:toc;font:600 1.85vmin/2.15 inherit;color:#6B5545}
+.cb-toc li::before{content:"0" counter(toc);display:inline-block;width:3.4vmin;color:#C99B2E;font-weight:900}
+
+/* 翻动的那一张叶子：正面是当前页，背面是下一页 */
+.cb-leaf{
+  position:absolute;top:0;left:50%;height:100%;width:50%;z-index:3;
+  display:none;transform-origin:left center;transform-style:preserve-3d;will-change:transform;
+}
+.cb-face{
+  position:absolute;inset:0;box-sizing:border-box;overflow:hidden;
+  background:#FFF8E7;backface-visibility:hidden;
+  background-image:
+    repeating-linear-gradient(0deg,rgba(58,42,30,.017) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(90deg,rgba(58,42,30,.013) 0 1px,transparent 1px 4px),
+    radial-gradient(circle at 50% 45%,rgba(255,255,255,.55),rgba(255,255,255,0) 78%);
+  padding:4.2vmin 4.4vmin 4.2vmin 6.4vmin;
+}
+.cb-face-front{
+  box-shadow:inset 3.4vmin 0 4.2vmin -3.4vmin rgba(58,42,30,.34),
+             .5vmin .6vmin 1.4vmin rgba(58,42,30,.28);
+}
+.cb-face-back{
+  transform:rotateY(180deg);background:#FFFDF6;
+  box-shadow:inset -3.4vmin 0 4.2vmin -3.4vmin rgba(58,42,30,.3),
+             -.5vmin .6vmin 1.4vmin rgba(58,42,30,.24);
+}
+/* 弯曲暗带：强度由统一进度变量写入 --bend，0→1→0 */
+.cb-face::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  opacity:var(--bend,0);
+  background:linear-gradient(90deg,rgba(58,42,30,.05),rgba(58,42,30,.42) 46%,
+                             rgba(255,255,255,.22) 62%,rgba(58,42,30,.12));
+}
+
+/* 书角：靠近就翘起，点击直接翻页。
+   右页右下角翻下一页，左页左下角翻回上一页——两边对称，手在哪边都能翻。 */
+.cb-corner{
+  position:absolute;bottom:0;width:8vmin;height:8vmin;z-index:6;
+  cursor:pointer;border:0;background:transparent;padding:0;
+}
+.cb-corner::before{
+  content:"";position:absolute;bottom:0;width:0;height:0;
+  border-style:solid;border-width:0 0 5.4vmin 5.4vmin;
+  border-color:transparent transparent #E3D2AE transparent;
+  filter:drop-shadow(-.35vmin -.35vmin .35vmin rgba(58,42,30,.3));
+  transition:border-width .2s ease,opacity .2s ease;opacity:.55;
+}
+.cb-corner-next{right:0}
+.cb-corner-next::before{right:0}
+.cb-corner-prev{left:0}
+/* 三角水平镜像：直角落在左下角，斜边从右下往左上，和右页那张纸角对称 */
+.cb-corner-prev::before{
+  left:0;
+  border-width:0 5.4vmin 5.4vmin 0;
+  border-color:transparent #E3D2AE transparent transparent;
+  filter:drop-shadow(.35vmin -.35vmin .35vmin rgba(58,42,30,.3));
+}
+.cb-corner-next:hover::before,.cb-corner-next.curl::before{
+  border-width:0 0 7vmin 7vmin;opacity:1;
+}
+.cb-corner-prev:hover::before,.cb-corner-prev.curl::before{
+  border-width:0 7vmin 7vmin 0;opacity:1;
+}
+/* 第一页没有上一页，左角直接收起来，免得点了没反应 */
+.cb-corner.off{display:none;pointer-events:none}
+
+/* 控制条：触控目标不小于 44px */
+.cb-controls{display:flex;align-items:center;justify-content:center;gap:1.6vmin;z-index:8}
+.cb-controls button{
+  min-height:6.4vmin;padding:1.2vmin 2.6vmin;border-radius:1vmin;
+  border:.24vmin solid #FFD64F;background:rgba(36,26,19,.7);color:#FBF3DF;
+  font:700 2vmin/1 inherit;cursor:pointer;
+}
+.cb-controls button:hover{background:#FFD64F;color:#2B1D10}
+.cb-controls button.primary{background:#FFD64F;border-color:#FFD64F;color:#2B1D10}
+.cb-controls button:disabled{opacity:.35;cursor:default}
+.cb-controls button:disabled:hover{background:rgba(36,26,19,.7);color:#FBF3DF}
+.cb-dots{display:flex;gap:1.1vmin;align-items:center;padding:0 1vmin}
+.cb-dots i{width:1.4vmin;height:1.4vmin;border-radius:50%;background:rgba(251,243,223,.35);cursor:pointer}
+.cb-dots i.on{background:#FFD64F;transform:scale(1.25)}
+
+/* 开场合上的封面：深棕硬壳 + 黄书脊，绕书脊翻开后露出扉页 */
+.cb-cover-stage{
+  position:absolute;inset:0;z-index:10;pointer-events:none;display:none;
+  perspective:180vmin;perspective-origin:50% 46%;
+}
+.cb-cover{position:absolute;transform-style:preserve-3d;transform-origin:left center}
+.cb-cover-face,.cb-cover-back{
+  position:absolute;inset:0;box-sizing:border-box;backface-visibility:hidden;
+  border:.5vmin solid #4A3626;border-radius:1.4vmin 2vmin 2vmin 1.4vmin;
+}
+.cb-cover-face{
+  background:#33251B;
+  background-image:
+    linear-gradient(to right,rgba(251,243,223,.035) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(251,243,223,.035) 1px,transparent 1px);
+  background-size:5.2vmin 5.2vmin;
+  display:flex;flex-direction:column;justify-content:center;padding:0 5vmin 0 9vmin;
+  box-shadow:inset 0 0 0 .3vmin rgba(255,214,79,.16),1.4vmin 1.6vmin 0 rgba(24,16,10,.38);
+}
+.cb-cover-face::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:3.4vmin;
+  background:#FFD64F;border-right:.3vmin solid #F1E3C6;border-radius:1vmin 0 0 1vmin;
+}
+.cb-cover-back{
+  transform:rotateY(180deg);background:#FFF8E7;padding:4.2vmin 4.4vmin 4.2vmin 6.4vmin;
+  box-shadow:inset -3.4vmin 0 4.2vmin -3.4vmin rgba(58,42,30,.34);
+}
+.cb-cover-tag{
+  position:absolute;right:3vmin;top:2.4vmin;background:#FFD64F;color:#2B1D10;
+  font-size:1.8vmin;font-weight:900;padding:.7vmin 1.4vmin;border-radius:.7vmin;transform:rotate(4deg);
+}
+.cb-cover-kicker{font-size:2vmin;letter-spacing:.32em;color:#C1B09A}
+.cb-cover-title{font-size:6vmin;font-weight:900;color:#FBF3DF;margin:1.2vmin 0 .8vmin}
+.cb-cover-sub{font-size:2vmin;color:#C1B09A;line-height:1.6}
+/* 开场三步：整层淡入 → 合着的书轻轻落定 → 封面绕书脊掀起，纸页跟着显影 */
+@keyframes cbModalIn{0%{opacity:0}100%{opacity:1}}
+.guide-modal.book-opening{animation:cbModalIn .26s ease both}
+@keyframes cbBookArrive{
+  0%{opacity:0;transform:translateY(1.8vmin) scale(.985)}
+  100%{opacity:1;transform:none}
+}
+.cb-cover-stage.opening{animation:cbBookArrive .44s cubic-bezier(.3,.7,.4,1) both}
+/* 封面：先掀开一个角，中段带着一点外抬的弧线，落到左页时轻微过冲再回正 */
+@keyframes cbCoverOpen{
+  0%{transform:rotateY(0) rotateX(0)}
+  9%{transform:translateZ(.7vmin) rotateY(-6.5deg) rotateX(-1.3deg)}
+  92%{transform:translateZ(.4vmin) rotateY(-182.5deg) rotateX(0)}
+  100%{transform:rotateY(-178deg)}
+}
+.cb-cover-stage.opening .cb-cover{animation:cbCoverOpen 1s .3s cubic-bezier(.5,.05,.3,1) both}
+/* 注意：纸背的 rotateY(180deg) 是它的基准 transform，任何 transform 动画都会
+   把它整条覆盖掉，导致背面朝前、封面变成奶油色扉页。要动只能动 opacity。 */
+/* 右页在封面抬起的瞬间显影；左页先藏着（那一刻正被封面背面压着，
+   两层内容相同），封面收起后再一起露出来，不会出现两张扉页 */
+@keyframes cbPaperIn{0%{opacity:0;transform:translateY(1.1vmin) scale(.997)}100%{opacity:1;transform:none}}
+.guide-modal.book-opening .cb-page-right{animation:cbPaperIn .46s .34s cubic-bezier(.3,.7,.4,1) both}
+.guide-modal.book-opening .cb-page-left{opacity:0}
+.guide-modal.book-opening .cb-board{animation:cbModalIn .34s .18s ease both}
+.guide-modal.book-opening .cb-controls{animation:cbModalIn .3s .95s ease both}
+/* 封面掀起时在书脊附近压一道影，纸面才有被遮住光的感觉 */
+.guide-modal.book-opening .cb-flip-shadow{animation:cbSpineShade .96s .3s ease both}
+@keyframes cbSpineShade{0%{opacity:0}46%{opacity:.9}100%{opacity:0}}
+
+/* 合上：最后一页先翻过去（JS setupShut），纸页随后化成细屑散开，
+   书壳跟着整层淡出——不再把封面翻回来，少一段来回。 */
+.cb-dust{position:absolute;inset:0;z-index:8;pointer-events:none}
+.cb-dust i{
+  display:block;position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);
+  background:var(--c,#FFF8E7);border-radius:.12vmin;opacity:0;
+  box-shadow:0 0 .5vmin rgba(255,248,231,.5);
+  animation:cbDust var(--dur,1.1s) var(--d,0s) cubic-bezier(.2,.55,.3,1) both;
+}
+/* 纸面散开时的一团暖白薄雾，让细屑有“从纸里升起来”的来源 */
+.cb-dust-cloud{
+  position:absolute;left:50%;top:50%;width:118%;height:118%;z-index:7;
+  pointer-events:none;opacity:0;filter:blur(2.2vmin);
+  background:radial-gradient(ellipse at 50% 50%,rgba(255,248,231,.5),rgba(255,248,231,0) 62%);
+  animation:cbDustCloud .92s cubic-bezier(.3,.5,.4,1) both;
+}
+@keyframes cbDustCloud{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.74)}
+  30%{opacity:.55}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.12)}
+}
+@keyframes cbDust{
+  0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg) scale(.3)}
+  14%{opacity:.92}
+  100%{opacity:0;transform:translate3d(var(--dx,0),var(--dy,-14vmin),0) rotate(var(--rz,90deg)) scale(var(--sc,1))}
+}
+/* 纸页不是整体变淡（那样只会变成一块灰），而是从下往上被“吃掉”：
+   遮罩上沿是软过渡，剩下的部分始终是纸的颜色，最后一点才淡掉 */
+@keyframes cbPageDust{
+  0%{opacity:1;transform:translateY(0);-webkit-mask-size:100% 100%;mask-size:100% 100%}
+  70%{opacity:.92}
+  100%{opacity:0;transform:translateY(-1.4vmin);-webkit-mask-size:100% 0%;mask-size:100% 0%}
+}
+/* 只给平铺的纸页加遮罩：翻动中的叶子一旦带 filter 或半透明，
+   3D 上下文会被压平、背面透出来变镜像字，所以叶子落定后直接撤掉 */
+.guide-modal.book-dusting .cb-page{
+  -webkit-mask-image:linear-gradient(to top,#000 0%,#000 64%,rgba(0,0,0,.5) 86%,rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(to top,#000 0%,#000 64%,rgba(0,0,0,.5) 86%,rgba(0,0,0,0) 100%);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:50% 100%;mask-position:50% 100%;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;
+  animation:cbPageDust .48s cubic-bezier(.5,.05,.45,.95) both;
+}
+.guide-modal .cb-controls{transition:opacity .24s ease}
+.guide-modal.book-closing .cb-corner,
+.guide-modal.book-closing .cb-controls{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion: reduce){
+  .cb-cover-stage{display:none!important}
+  .guide-modal.book-opening .cb-page,
+  .guide-modal.book-opening .cb-page-left,
+  .guide-modal.book-opening .cb-board{opacity:1!important;animation:none!important}
+  .cb-dust{display:none!important}
 }
 
 /* ---------- 底部提示条：更新 / 迁移，可关闭、不挡内容 ---------- */
@@ -1184,37 +1447,27 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 </div>
 
 <div class="guide-modal" id="guideModal" hidden>
-  <section class="guide-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
-    <h3 id="guideTitle"></h3>
-    <p id="guideText"></p>
-    <div class="guide-dots" id="guideDots"></div>
-    <div class="guide-actions">
+  <div class="cb-stage">
+    <div class="cb-book" id="cbBook" role="dialog" aria-modal="true" aria-label="ClassBeat 使用说明">
+      <div class="cb-board"></div>
+      <div class="cb-page cb-page-left" id="cbLeft"></div>
+      <div class="cb-page cb-page-right" id="cbRight"></div>
+      <div class="cb-flip-shadow"></div>
+      <div class="cb-leaf" id="cbLeaf">
+        <div class="cb-face cb-face-front" id="cbLeafFront"></div>
+        <div class="cb-face cb-face-back" id="cbLeafBack"></div>
+      </div>
+      <div class="cb-spine"></div>
+      <button class="cb-corner cb-corner-next" id="cbCorner" type="button" aria-label="翻到下一页"></button>
+      <button class="cb-corner cb-corner-prev off" id="cbCornerPrev" type="button" aria-label="翻回上一页"></button>
+    </div>
+    <div class="cb-controls">
       <button id="guideSkip" type="button">跳过</button>
-      <button id="guideNext" type="button" class="primary">下一步</button>
+      <button id="guidePrev" type="button">上一页</button>
+      <span class="cb-dots" id="guideDots"></span>
+      <button id="guideNext" type="button" class="primary">下一页</button>
     </div>
-  </section>
-</div>
-
-<div class="help-modal" id="helpModal" hidden>
-  <section class="help-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <h2 id="helpTitle">使用帮助<button class="help-x" id="helpClose" type="button" aria-label="关闭">×</button></h2>
-    <h4>这块屏是什么</h4>
-    <p>班级节律屏按班里的作息表自动走：上课、课间、眼保健操、值日、倒计时都是自己切的，平时不用管它。</p>
-    <h4>右下角四个图标</h4>
-    <p>深色（晚上护眼切换）、全屏（补一下全屏）、倒计时（选哪些时刻显示倒计时）、编辑（改课表、值日、名单）。把鼠标停在图标上会显示名字。</p>
-    <h4>⋯菜单里有什么</h4>
-    <p>手机（扫码发消息上屏）、演练（试播某一天的状态）、动效开关、更新（有新版时旁边会亮红点）、配置班级（录入名单和岗位）、使用帮助。</p>
-    <h4>最小化与退出</h4>
-    <p>「最小化」把大屏收到任务栏，点任务栏图标或双击桌面 ClassBeat 图标就回来；「退出程序」关掉大屏窗口，手机发消息不受影响。</p>
-    <h4>全屏怎么开</h4>
-    <p>平时双击桌面图标打开就是全屏（没有地址栏）。如果是在浏览器里输地址打开的，点右下角的全屏图标补一下。</p>
-    <h4>手机发消息</h4>
-    <p>⋯菜单 →「手机」，用手机相机扫二维码，打开的页面里写的字会直接上大屏。</p>
-    <div class="help-actions">
-      <button id="helpPhone" type="button">打开手机二维码</button>
-      <button id="helpCloseBtn" type="button">关闭</button>
-    </div>
-  </section>
+  </div>
 </div>
 
 <div class="msg-modal" id="msgModal" data-level="normal" aria-hidden="true">

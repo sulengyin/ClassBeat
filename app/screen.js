@@ -1045,11 +1045,14 @@
       btnTheme: $("btn-theme"), btnMin: $("btn-min"), btnExit: $("btn-exit"),
       exitModal: $("exitModal"), exitCancel: $("exitCancel"), exitGo: $("exitGo"),
       exitText: $("exitText"),
-      guideModal: $("guideModal"), guideTitle: $("guideTitle"), guideText: $("guideText"),
-      guideDots: $("guideDots"), guideSkip: $("guideSkip"), guideNext: $("guideNext"),
+      guideModal: $("guideModal"),
+      cbBook: $("cbBook"), cbLeft: $("cbLeft"), cbRight: $("cbRight"),
+      cbLeaf: $("cbLeaf"), cbLeafFront: $("cbLeafFront"), cbLeafBack: $("cbLeafBack"),
+      cbCorner: $("cbCorner"), cbCornerPrev: $("cbCornerPrev"),
+      guideDots: $("guideDots"), guideSkip: $("guideSkip"),
+      guideNext: $("guideNext"), guidePrev: $("guidePrev"),
       cdModal: $("cdModal"), cdList: $("cdList"), cdAuto: $("cdAuto"), cdDone: $("cdDone"),
-      helpModal: $("helpModal"), helpClose: $("helpClose"), helpCloseBtn: $("helpCloseBtn"),
-      helpPhone: $("helpPhone"), btnHelp: $("btn-help"),
+      btnHelp: $("btn-help"),
       msgModal: $("msgModal"), msgCard: $("msgCard"), msgContent: $("msgContent"),
       msgBody: $("msgBody"), msgTitle: $("msgTitle"), msgTime: $("msgTime"),
       msgClose: $("msgClose"),
@@ -1237,77 +1240,453 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       if (el.exitModal && !el.exitModal.hidden) { closeExit(); return; }
-      if (el.helpModal && !el.helpModal.hidden) { closeHelp(); return; }
       if (el.guideModal && !el.guideModal.hidden) { closeGuide(true); return; }
       if (el.cdModal && !el.cdModal.hidden) { closeCdDialog(); return; }
       if (menuIsOpen()) { closeMenu(); return; }
       if (el.msgModal && el.msgModal.classList.contains("open")) hideMessage(true);
     });
 
-    /* ---------- 首次引导：只在第一次见到这块屏时出现一次 ---------- */
+    /* ---------- 首次引导：一本左右摊开的说明书 ----------
+       翻开后左右两页同时摊开；翻页只有一张叶子绕中缝旋转，
+       正反面交替可见。所有翻页共用进度变量 p ∈ [0,1] 与同一个
+       renderFlip()，点击、拖动、书角走的是同一条渲染路径。 */
     var GUIDE_KEY = "cb-guide-v1";
-    var GUIDE_STEPS = [
-      ["这块屏自己会走", "上课、课间、眼保健操、值日都按班里的作息表自动切换，平时不用管它。"],
-      ["右下角四个图标", "深色、全屏、倒计时、编辑。把鼠标停在图标上会显示名字。"],
-      ["⋯菜单收着别的", "手机、演练、更新、配置班级、帮助，还有最小化和退出。"],
-      ["手机也能发消息上屏", "⋯菜单 →「手机」，用手机扫二维码就行。想再看一遍，点「使用帮助」。"]
+    var ICONS = {
+      clock: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="23"/><path d="M32 17v16l11 7"/></svg>',
+      grid: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"><rect x="9" y="9" width="20" height="20" rx="5"/><rect x="35" y="9" width="20" height="20" rx="5"/><rect x="9" y="35" width="20" height="20" rx="5"/><rect x="35" y="35" width="20" height="20" rx="5"/></svg>',
+      more: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"><rect x="7" y="18" width="50" height="28" rx="11"/><circle cx="22" cy="32" r="2.8" fill="currentColor" stroke="none"/><circle cx="32" cy="32" r="2.8" fill="currentColor" stroke="none"/><circle cx="42" cy="32" r="2.8" fill="currentColor" stroke="none"/></svg>',
+      phone: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="5" width="26" height="54" rx="6"/><path d="M27 12h10"/><rect x="25" y="24" width="6" height="6"/><rect x="34" y="24" width="5" height="5"/><rect x="25" y="33" width="5" height="5"/><path d="M34 43h5"/></svg>'
+    };
+    var PAGES = [
+      { kind: "front" },
+      { no: 1, tag: "它会自己走", icon: "clock",
+        title: "这块屏自己会走",
+        desc: "上课、课间、眼保健操、值日都按班里的作息表自动切换，平时不用管它。",
+        note: "只有要改课表、值日或名单时，才需要打开编辑。" },
+      { no: 2, tag: "右下角", icon: "grid",
+        title: "右下角四个图标",
+        desc: "深色、全屏、倒计时、编辑。把鼠标停在图标上会显示名字。",
+        note: "触屏直接点；倒计时按需勾选。" },
+      { no: 3, tag: "更多菜单", icon: "more",
+        title: "「⋯」菜单收着别的",
+        desc: "手机、演练、更新、配置班级、帮助，还有最小化和退出。",
+        note: "找不到功能先看这里；最小化会收到任务栏。" },
+      { no: 4, tag: "手机", icon: "phone",
+        title: "手机也能发消息上屏",
+        desc: "「⋯」菜单 →「手机」，用手机扫二维码就行。想再看一遍，点「使用帮助」。",
+        note: "临时通知、表扬和提醒，都可以这样发上来。" },
+      { kind: "back" }
     ];
-    var guideStep = 0;
-    var guideReady = !!(el.guideModal && el.guideTitle && el.guideText
-      && el.guideDots && el.guideNext && el.guideSkip);
+    /* 双页摊开：每个跨页同时显示 PAGES 里的两页 */
+    var SPREADS = [[0, 1], [2, 3], [4, 5]];
+    var spreadIdx = 0;
+    var guideReady = !!(el.guideModal && el.cbBook && el.cbLeft
+      && el.cbRight && el.cbLeaf && el.guideNext && el.guidePrev && el.guideSkip);
 
-    function guideStoreSet() {
-      try { root.localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { }
+    var coverStage = null, cover = null, coverTimer = null;
+    var flipState = null, flipRaf = 0, flipWatch = 0, dragStart = null;
+    var closing = false, closeDone = false;
+    var dustEl = null, shutTimer2 = 0, shutTimer3 = 0, dustTimer = 0;
+
+    function gmMotionOff() {
+      var p = (S && S.prefs && S.prefs()) || {};
+      if (p.reduce && p.reduceChosen) return true;
+      if (p.reduceChosen) return false;
+      return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
-    function paintGuide() {
+
+    function frontHTML() {
+      return '<div class="cb-inner cb-inner-front">'
+        + '<div class="cb-kicker">CLASSBEAT · 使用说明</div>'
+        + '<div class="cb-big">这块屏，<br>讲给你听</div>'
+        + '<div class="cb-rule"></div>'
+        + '<p class="cb-desc">从右页开始，一页一页往后翻。左右两页摊开慢慢看，看完合上就能上课。</p>'
+        + '<ol class="cb-toc"><li>它会自己走</li><li>右下角四个图标</li>'
+        + '<li>「⋯」菜单里还有什么</li><li>手机发消息上屏</li></ol>'
+        + '<div class="cb-foot">翻开下一页 →</div></div>';
+    }
+    function backHTML() {
+      return '<div class="cb-inner cb-inner-back">'
+        + '<div class="cb-kicker">最后一页</div>'
+        + '<div class="cb-big">可以上课了</div>'
+        + '<div class="cb-rule"></div>'
+        + '<p class="cb-desc">四条都记住了吗？忘了也没关系，随时点右下角「⋯」→「使用帮助」再看一遍。</p>'
+        + '<div class="cb-note">合上说明书，大屏就接着按作息表自己走。</div>'
+        + '<div class="cb-foot">ClassBeat · 班级节律屏</div></div>';
+    }
+    function stepHTML(pg) {
+      return '<div class="cb-inner">'
+        + '<div class="cb-head"><span>' + pg.tag + '</span>'
+        + '<span class="cb-folio">' + ("0" + pg.no) + '</span></div>'
+        + '<div class="cb-art">' + ICONS[pg.icon] + '</div>'
+        + '<h3 class="cb-title">' + pg.title + '</h3>'
+        + '<p class="cb-desc">' + pg.desc + '</p>'
+        + '<div class="cb-note">' + pg.note + '</div>'
+        + '<div class="cb-foot">ClassBeat · 使用说明</div></div>';
+    }
+    function pageHTML(idx) {
+      var pg = PAGES[idx];
+      if (pg.kind === "front") return frontHTML();
+      if (pg.kind === "back") return backHTML();
+      return stepHTML(pg);
+    }
+
+    function paintSpread() {
       if (!guideReady) return;
-      var step = GUIDE_STEPS[guideStep];
-      el.guideTitle.textContent = step[0];
-      el.guideText.textContent = step[1];
-      el.guideNext.textContent = guideStep === GUIDE_STEPS.length - 1 ? "开始使用" : "下一步";
+      var sp = SPREADS[spreadIdx];
+      el.cbLeft.innerHTML = pageHTML(sp[0]);
+      el.cbRight.innerHTML = pageHTML(sp[1]);
       var dots = "";
-      for (var i = 0; i < GUIDE_STEPS.length; i++) {
-        dots += '<i' + (i === guideStep ? ' class="on"' : '') + '></i>';
+      for (var i = 0; i < SPREADS.length; i++) {
+        dots += '<i class="' + (i === spreadIdx ? "on" : "") + '" data-spread="' + i + '"></i>';
       }
       el.guideDots.innerHTML = dots;
-    }
-    function openGuide() {
-      guideStep = 0;
-      paintGuide();
-      el.guideModal.hidden = false;
-    }
-    function closeGuide(done) {
-      el.guideModal.hidden = true;
-      if (done) guideStoreSet();
+      Array.prototype.forEach.call(el.guideDots.querySelectorAll("i"), function (d) {
+        d.addEventListener("click", function () {
+          goSpread(parseInt(d.getAttribute("data-spread"), 10));
+        });
+      });
+      el.guidePrev.disabled = spreadIdx === 0;
+      /* 第一页没有上一页，左角收起；最后一页的右角仍在（点了是“合上说明书”） */
+      if (el.cbCornerPrev) el.cbCornerPrev.classList.toggle("off", spreadIdx === 0);
+      el.guideNext.textContent = spreadIdx === SPREADS.length - 1 ? "开始使用" : "下一页";
     }
 
-    if (el.guideNext) el.guideNext.addEventListener("click", function () {
-      if (guideStep < GUIDE_STEPS.length - 1) {
-        guideStep++;
-        paintGuide();
-      } else {
-        closeGuide(true);
+    /* 统一进度变量：p=0 未翻，p=1 翻完；弯曲与阴影都按 sin(πp) 变化 */
+    function ease(p) { return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+    function renderFlip(p) {
+      if (!flipState) return;
+      flipState.p = p;
+      var e = ease(p), bend = Math.sin(Math.PI * p);
+      var ang = flipState.dir > 0 ? -180 * e : 180 * e;
+      el.cbLeaf.style.transform = "rotateY(" + ang.toFixed(2) + "deg) rotateX("
+        + (bend * 2.4).toFixed(2) + "deg) scaleX(" + (1 - bend * .035).toFixed(3) + ")";
+      el.cbLeaf.style.setProperty("--bend", bend.toFixed(3));
+      el.cbBook.style.setProperty("--bend", bend.toFixed(3));
+    }
+    function setupFlip(target) {
+      var dir = target > spreadIdx ? 1 : -1;
+      var cur = SPREADS[spreadIdx], nxt = SPREADS[target];
+      var frontIdx = dir > 0 ? cur[1] : cur[0];
+      var backIdx = dir > 0 ? nxt[0] : nxt[1];
+      /* 翻页途中就先把被揭开的底层页换成新内容，避免翻完闪烁 */
+      if (dir > 0) el.cbRight.innerHTML = pageHTML(nxt[1]);
+      else el.cbLeft.innerHTML = pageHTML(nxt[0]);
+      el.cbLeafFront.innerHTML = pageHTML(frontIdx);
+      el.cbLeafBack.innerHTML = pageHTML(backIdx);
+      el.cbLeaf.style.left = dir > 0 ? "50%" : "0";
+      el.cbLeaf.style.display = "block";
+      el.cbLeaf.style.transformOrigin = dir > 0 ? "left center" : "right center";
+      el.cbLeafFront.style.borderRadius = dir > 0 ? "0 1.4vmin 1.4vmin 0" : "1.4vmin 0 0 1.4vmin";
+      el.cbLeafBack.style.borderRadius = dir > 0 ? "1.4vmin 0 0 1.4vmin" : "0 1.4vmin 1.4vmin 0";
+      /* 正面总是右页版式、背面总是左页版式（往前翻时互换） */
+      el.cbLeafFront.style.padding = dir > 0 ? "4.2vmin 4.4vmin 4.2vmin 6.4vmin" : "4.2vmin 6.4vmin 4.2vmin 4.4vmin";
+      el.cbLeafBack.style.padding = dir > 0 ? "4.2vmin 6.4vmin 4.2vmin 4.4vmin" : "4.2vmin 4.4vmin 4.2vmin 6.4vmin";
+      flipState = { dir: dir, from: spreadIdx, to: target, p: 0, dragging: false };
+      renderFlip(0);
+    }
+    function animateFlip(goal, done, speed) {
+      cancelAnimationFrame(flipRaf);
+      clearTimeout(flipWatch);
+      var from = flipState.p, t0 = null
+        , dur = speed || Math.max(240, 820 * Math.abs(goal - from));
+      var finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(flipWatch);
+        done();
       }
-    });
-    if (el.guideSkip) el.guideSkip.addEventListener("click", function () { closeGuide(true); });
+      function step(ts) {
+        if (finished) return;
+        if (t0 === null) t0 = ts;
+        var k = Math.min(1, (ts - t0) / dur);
+        renderFlip(from + (goal - from) * k);
+        if (k < 1) flipRaf = requestAnimationFrame(step);
+        else finish();
+      }
+      /* 动画帧被节流时兜底收尾，避免翻页卡在半路 */
+      flipWatch = setTimeout(function () {
+        if (!finished) { renderFlip(goal); finish(); }
+      }, dur + 500);
+      flipRaf = requestAnimationFrame(step);
+    }
+    function resetLeaf() {
+      el.cbLeaf.style.display = "none";
+      el.cbLeaf.style.transform = "none";
+      el.cbLeaf.style.setProperty("--bend", "0");
+      el.cbBook.style.setProperty("--bend", "0");
+    }
+    function commitFlip() {
+      if (!flipState) return;
+      spreadIdx = flipState.to;
+      flipState = null;
+      resetLeaf();
+      paintSpread();
+    }
+    function cancelFlip() {
+      cancelAnimationFrame(flipRaf);
+      clearTimeout(flipWatch);
+      flipState = null;
+      dragStart = null;
+      resetLeaf();
+      paintSpread();
+    }
+    function goSpread(target) {
+      if (closing || flipState || target === spreadIdx || target < 0 || target >= SPREADS.length) return;
+      if (gmMotionOff()) { spreadIdx = target; paintSpread(); return; }
+      setupFlip(target);
+      animateFlip(1, commitFlip);
+    }
+
+    /* ---------- 合上：最后一页翻过去 → 纸页化成细屑 → 封面落下 ----------
+     * 直接隐藏页面会“啪”一下消失，所以拆成三步：
+     * 1) 把当前右页当最后一页，绕书脊翻到左页上，底下是空白纸；
+     * 2) 翻到一半时纸页开始淡出，同时从纸面撒出细屑往上飘；
+     * 3) 纸页散尽露出书壳，封面再合上并轻轻回弹，最后整层淡出。 */
+    function blankHTML() {
+      return '<div class="cb-inner cb-inner-blank"></div>';
+    }
+    function setupShut() {
+      var cur = SPREADS[spreadIdx];
+      el.cbRight.innerHTML = blankHTML();
+      el.cbLeafFront.innerHTML = pageHTML(cur[1]);
+      el.cbLeafBack.innerHTML = blankHTML();
+      el.cbLeaf.style.left = "50%";
+      el.cbLeaf.style.display = "block";
+      el.cbLeaf.style.transformOrigin = "left center";
+      el.cbLeafFront.style.borderRadius = "0 1.4vmin 1.4vmin 0";
+      el.cbLeafBack.style.borderRadius = "1.4vmin 0 0 1.4vmin";
+      el.cbLeafFront.style.padding = "4.2vmin 4.4vmin 4.2vmin 6.4vmin";
+      el.cbLeafBack.style.padding = "4.2vmin 6.4vmin 4.2vmin 4.4vmin";
+      flipState = { dir: 1, from: spreadIdx, to: spreadIdx, p: 0, dragging: false, shut: true };
+      renderFlip(0);
+    }
+    /* 纸屑：位置、大小、颜色、飘向都随机，只动 transform/opacity */
+    function spawnDust() {
+      if (dustEl) return;
+      dustEl = document.createElement("div");
+      dustEl.className = "cb-dust";
+      var palette = ["#FFF8E7", "#FBF3DF", "#F1E3C6", "#E7D5B0", "#FFD64F"];
+      var html = '<div class="cb-dust-cloud"></div>';
+      for (var i = 0; i < 88; i++) {
+        /* 三成是明显的纸片，其余是细屑，大小拉开才有层次 */
+        var w = Math.random() < .3 ? (.85 + Math.random() * .95) : (.3 + Math.random() * .55);
+        var h = w * (.6 + Math.random() * .7);
+        html += '<i style="--x:' + (3 + Math.random() * 94).toFixed(1)
+          + '%;--y:' + (4 + Math.random() * 92).toFixed(1)
+          + '%;--w:' + w.toFixed(2) + 'vmin;--h:' + h.toFixed(2) + 'vmin;--dx:'
+          + ((Math.random() - .5) * 34).toFixed(1) + 'vmin;--dy:'
+          + (-6 - Math.random() * 26).toFixed(1) + 'vmin;--rz:'
+          + ((Math.random() - .5) * 280).toFixed(0) + 'deg;--sc:'
+          + (.28 + Math.random() * .82).toFixed(2) + ';--d:'
+          + (Math.random() * .34).toFixed(2) + 's;--dur:'
+          + (.72 + Math.random() * .72).toFixed(2) + 's;--c:'
+          + palette[(Math.random() * palette.length) | 0] + '"></i>';
+      }
+      dustEl.innerHTML = html;
+      el.cbBook.appendChild(dustEl);
+      dustTimer = setTimeout(function () {
+        if (dustEl && dustEl.parentNode) dustEl.parentNode.removeChild(dustEl);
+        dustEl = null;
+      }, 2400);
+    }
+    function playShut(quick) {
+      clearTimeout(coverTimer);
+      el.guideModal.classList.add("book-closing");
+      setupShut();
+      var flipMs = quick ? 360 : 480;
+      /* 最后一页落定的一刻：抽掉叶子、两侧换成空白纸，纸面接着散成细屑，
+         细屑飘完书壳直接淡出——不再把封面翻回来 */
+      animateFlip(1, function () {
+        flipState = null;
+        resetLeaf();
+        el.cbLeft.innerHTML = blankHTML();
+        el.cbRight.innerHTML = blankHTML();
+        el.guideModal.classList.add("book-dusting");
+        spawnDust();
+        shutTimer2 = setTimeout(shutOut, quick ? 400 : 470);
+      }, flipMs);
+    }
+
+    /* 拖动翻页与点击翻页共用 renderFlip，只是进度来源不同 */
+    function onDown(e) {
+      if (closing || flipState || el.guideModal.hidden) return;
+      /* 书角按钮有自己的点击翻页，不进入拖动流程 */
+      if (e.target === el.cbCorner || e.target === el.cbCornerPrev) return;
+      var r = el.cbBook.getBoundingClientRect();
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      if (y < 0 || y > r.height || x < 0 || x > r.width) return;
+      var dir = x > r.width / 2 ? 1 : -1;
+      var target = spreadIdx + dir;
+      if (target < 0 || target >= SPREADS.length) return;
+      setupFlip(target);
+      flipState.dragging = true;
+      dragStart = { x: e.clientX, w: r.width / 2 };
+      if (el.cbBook.setPointerCapture) {
+        try { el.cbBook.setPointerCapture(e.pointerId); } catch (err) { }
+      }
+      e.preventDefault();
+    }
+    /* 鼠标靠近书角时先翘一下，告诉老师“这里能翻”，点下去才开始翻 */
+    function curlAt(e) {
+      var r = el.cbBook.getBoundingClientRect();
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      var inBand = x >= 0 && x <= r.width && y >= r.height * .76 && y <= r.height;
+      var edge = r.width * .16;
+      if (el.cbCorner) el.cbCorner.classList.toggle("curl", inBand && r.width - x < edge);
+      if (el.cbCornerPrev) {
+        el.cbCornerPrev.classList.toggle("curl", inBand && x < edge && spreadIdx > 0);
+      }
+    }
+    function onMove(e) {
+      if (flipState && flipState.dragging && dragStart) {
+        var dx = e.clientX - dragStart.x;
+        var p = flipState.dir > 0 ? -dx / dragStart.w : dx / dragStart.w;
+        renderFlip(Math.max(0, Math.min(1, p)));
+        return;
+      }
+      if (el.guideModal.hidden || flipState || !el.cbCorner) return;
+      curlAt(e);
+    }
+    function onUp() {
+      if (!flipState || !flipState.dragging) return;
+      flipState.dragging = false;
+      dragStart = null;
+      if (flipState.p >= .4) animateFlip(1, commitFlip);
+      else animateFlip(0, cancelFlip);
+    }
+
+    function ensureCover() {
+      if (coverStage) return coverStage;
+      coverStage = document.createElement("div");
+      coverStage.className = "cb-cover-stage";
+      cover = document.createElement("div");
+      cover.className = "cb-cover";
+      var face = document.createElement("div");
+      face.className = "cb-cover-face";
+      face.innerHTML = '<div class="cb-cover-tag">说明书</div>'
+        + '<div class="cb-cover-kicker">班级节律屏</div>'
+        + '<div class="cb-cover-title">使用说明</div>'
+        + '<div class="cb-cover-sub">两页摊开，慢慢看；合上，就回到大屏。</div>';
+      var back = document.createElement("div");
+      back.className = "cb-cover-back";
+      back.innerHTML = frontHTML();
+      cover.appendChild(face);
+      cover.appendChild(back);
+      coverStage.appendChild(cover);
+      el.guideModal.appendChild(coverStage);
+      return coverStage;
+    }
+    /* 开场：合着的书淡入落定 → 封面绕书脊掀开 → 收起封面层，露出真正的双页。
+       封面背面印的就是扉页，所以收起的一瞬间与左页完全重合，不会闪。 */
+    function playCoverOpen() {
+      clearTimeout(coverTimer);
+      var st = ensureCover();
+      var r = el.cbBook.getBoundingClientRect();
+      cover.style.left = (r.left + r.width / 2) + "px";
+      cover.style.top = r.top + "px";
+      cover.style.width = (r.width / 2) + "px";
+      cover.style.height = r.height + "px";
+      st.classList.remove("opening");
+      void st.offsetWidth;
+      st.style.display = "block";
+      el.guideModal.classList.add("book-opening");
+      st.classList.add("opening");
+      coverTimer = setTimeout(function () {
+        st.style.display = "none";
+        st.classList.remove("opening");
+        el.guideModal.classList.remove("book-opening");
+      }, 1450);
+    }
+    /* 封面落定后整层淡出，避免硬切回大屏 */
+    function shutOut() {
+      el.guideModal.classList.add("book-out");
+      shutTimer3 = setTimeout(function () { finishClose(closeDone); }, 250);
+    }
+    function finishClose(done) {
+      clearTimeout(coverTimer);
+      clearTimeout(shutTimer2);
+      clearTimeout(shutTimer3);
+      clearTimeout(dustTimer);
+      cancelAnimationFrame(flipRaf);
+      clearTimeout(flipWatch);
+      if (dustEl && dustEl.parentNode) dustEl.parentNode.removeChild(dustEl);
+      dustEl = null;
+      flipState = null;
+      dragStart = null;
+      resetLeaf();
+      if (coverStage) {
+        coverStage.style.display = "none";
+        coverStage.classList.remove("opening");
+      }
+      el.guideModal.hidden = true;
+      el.guideModal.classList.remove("book-opening", "book-closing", "book-dusting", "book-out");
+      closing = false;
+      if (done) { try { root.localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { } }
+    }
+    function openGuide() {
+      /* 上一次合书的定时器还没走完就又被叫出来：先清掉，否则它会把刚摊开的书合上 */
+      clearTimeout(shutTimer2);
+      clearTimeout(shutTimer3);
+      clearTimeout(coverTimer);
+      spreadIdx = 0;
+      closing = false;
+      closeDone = false;
+      el.guideModal.classList.remove("book-opening", "book-closing", "book-dusting", "book-out");
+      /* 上次开场的封面动画如果被打断（定时器清掉了），这一层会留在屏幕上并遮住左页 */
+      if (coverStage) { coverStage.style.display = "none"; coverStage.classList.remove("opening"); }
+      cancelFlip();
+      paintSpread();
+      el.guideModal.hidden = false;
+      if (!gmMotionOff()) playCoverOpen();
+    }
+    function closeGuide(done, quick) {
+      if (closing) return;
+      if (gmMotionOff()) { finishClose(done); return; }
+      closing = true;
+      closeDone = !!done;
+      playShut(!!quick);
+    }
+
+    if (guideReady) {
+      el.cbBook.addEventListener("pointerdown", onDown);
+      root.addEventListener("pointermove", onMove);
+      root.addEventListener("pointerup", onUp);
+      root.addEventListener("pointercancel", onUp);
+      if (el.cbCorner) el.cbCorner.addEventListener("click", function () {
+        if (spreadIdx < SPREADS.length - 1) goSpread(spreadIdx + 1);
+        else closeGuide(true);
+      });
+      if (el.cbCornerPrev) el.cbCornerPrev.addEventListener("click", function () {
+        if (spreadIdx > 0) goSpread(spreadIdx - 1);
+      });
+      el.guideNext.addEventListener("click", function () {
+        if (spreadIdx < SPREADS.length - 1) goSpread(spreadIdx + 1);
+        else closeGuide(true);
+      });
+      el.guidePrev.addEventListener("click", function () { goSpread(spreadIdx - 1); });
+      el.guideSkip.addEventListener("click", function () { closeGuide(true, true); });
+      document.addEventListener("keydown", function (e) {
+        if (el.guideModal.hidden || closing) return;
+        if (e.key === "ArrowRight" || e.key === "PageDown") goSpread(spreadIdx + 1);
+        else if (e.key === "ArrowLeft" || e.key === "PageUp") goSpread(spreadIdx - 1);
+      });
+    }
 
     var needGuide = guideReady;
     try { needGuide = guideReady && !root.localStorage.getItem(GUIDE_KEY); } catch (e) { }
     if (needGuide) openGuide();
 
-    /* ---------- 使用帮助 ---------- */
-    function openHelp() { el.helpModal.hidden = false; }
-    function closeHelp() { el.helpModal.hidden = true; }
+    /* ---------- 使用帮助 ----------
+       「⋯」→「使用帮助」翻开的就是刚进程序时那本说明书：封面重新掀开，
+       一页页可以再看一遍。不再单独维护一份文字说明，免得两处说法渐渐对不上。 */
+    function openHelp() {
+      if (!guideReady) return;
+      closeMenu();
+      openGuide();
+    }
     if (el.btnHelp) el.btnHelp.addEventListener("click", openHelp);
-    if (el.helpClose) el.helpClose.addEventListener("click", closeHelp);
-    if (el.helpCloseBtn) el.helpCloseBtn.addEventListener("click", closeHelp);
-    if (el.helpModal) el.helpModal.addEventListener("click", function (e) {
-      if (e.target === el.helpModal) closeHelp();
-    });
-    if (el.helpPhone) el.helpPhone.addEventListener("click", function () {
-      closeHelp();
-      if (root.PhoneUI && root.PhoneUI.open) root.PhoneUI.open();
-    });
 
     paintControls();
     if (pt) document.body.dataset.theme = pt;
