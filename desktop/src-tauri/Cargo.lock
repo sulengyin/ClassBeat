@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "classbeat"
-version = "0.5.21"
+version = "0.5.22"
 dependencies = [
  "serde",
  "serde_json",
