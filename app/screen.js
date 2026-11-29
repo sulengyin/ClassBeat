@@ -1288,11 +1288,14 @@
     var closing = false, closeDone = false;
     var dustEl = null, shutTimer2 = 0, shutTimer3 = 0, dustTimer = 0;
 
+    /* 说明书动不动，只看老师自己按过「⋯ → 动效」那个开关。
+       系统级的 prefers-reduced-motion 不能用来判断：教室里的一体机为省电、被组策略
+       管着、或者走远程桌面，Windows 动画往往是关的，媒体查询一直是 reduce——
+       0.5.20 在真机上就是这个结果：书直接摊成两页，封面、翻页、化屑全没有。
+       没按过开关的机器一律当作要动。 */
     function gmMotionOff() {
       var p = (S && S.prefs && S.prefs()) || {};
-      if (p.reduce && p.reduceChosen) return true;
-      if (p.reduceChosen) return false;
-      return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      return !!(p.reduce && p.reduceChosen);
     }
 
     function frontHTML() {
@@ -1639,6 +1642,8 @@
       cancelFlip();
       paintSpread();
       el.guideModal.hidden = false;
+      /* 老师主动关了动效才挂 no-motion，让 CSS 收起封面层和纸屑 */
+      el.guideModal.classList.toggle("no-motion", gmMotionOff());
       if (!gmMotionOff()) playCoverOpen();
     }
     function closeGuide(done, quick) {

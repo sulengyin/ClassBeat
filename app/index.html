@@ -1112,13 +1112,13 @@ body[data-reduce="1"] .corner .menu{transition:none!important}
 .guide-modal .cb-controls{transition:opacity .24s ease}
 .guide-modal.book-closing .cb-corner,
 .guide-modal.book-closing .cb-controls{opacity:0;pointer-events:none}
-@media (prefers-reduced-motion: reduce){
-  .cb-cover-stage{display:none!important}
-  .guide-modal.book-opening .cb-page,
-  .guide-modal.book-opening .cb-page-left,
-  .guide-modal.book-opening .cb-board{opacity:1!important;animation:none!important}
-  .cb-dust{display:none!important}
-}
+/* 说明书动效只跟老师主动按的开关，不跟系统 prefers-reduced-motion：
+   一体机上 Windows 动画常被关着，跟着它走，老师看到的是一本不会翻的书。
+   JS 在 openGuide() 里按 gmMotionOff() 给这一层挂 .no-motion。 */
+.guide-modal.no-motion .cb-cover-stage{display:none!important}
+.guide-modal.no-motion .cb-page,
+.guide-modal.no-motion .cb-board{opacity:1!important;animation:none!important}
+.guide-modal.no-motion .cb-dust{display:none!important}
 
 /* ---------- 底部提示条：更新 / 迁移，可关闭、不挡内容 ---------- */
 .tip{
