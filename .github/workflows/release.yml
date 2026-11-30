@@ -133,6 +133,61 @@ jobs:
             --data sample \
             --out "desktop/dist/desktop/classbeat-$version-single.html"
 
+      # 发版前的更新链路自检：下面每一条不成立，老版本都会更新失败或反复提示更新。
+      # 这些坑都真出过——签名与安装包配错会让所有老版本验签失败；清单版本与标 tag
+      # 不一致会让客户端升上来后仍显示旧版本，于是「发现新版本」永远弹不完。
+      - name: 更新链路自检（发布前）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $bad = New-Object System.Collections.Generic.List[string]
+          $jsonPath = 'desktop/dist/desktop/latest.json'
+          if (-not (Test-Path $jsonPath)) { throw "缺少 $jsonPath，老版本将永远检查不到更新" }
+          $json = Get-Content $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+          # 1) 清单版本必须等于 tag
+          if ($json.version -ne $version) { $bad.Add("清单版本 $($json.version) 与 tag $version 不一致") }
+
+          $plat = $json.platforms.'windows-x86_64'
+          if (-not $plat) { $bad.Add('清单里没有 windows-x86_64 条目') }
+          else {
+            # 2) 下载地址必须指向本次 tag，且走国内加速域名（教室大屏连不上 GitHub 原地址）
+            if ($plat.url -notlike "*/v$version/*") { $bad.Add("清单地址没指向本次 tag：$($plat.url)") }
+            if ($plat.url -notlike 'https://ghfast.top/*') { $bad.Add("清单地址没走加速域名：$($plat.url)") }
+
+            # 3) 地址里的文件名必须是这次真实产出的安装包
+            $leaf = ($plat.url -split '/')[-1]
+            $exe = "desktop/src-tauri/target/release/bundle/nsis/$leaf"
+            if (-not (Test-Path $exe)) { $bad.Add("清单指向的安装包不存在：$leaf") }
+            else {
+              # 4) 签名必须就是这个包的 .sig —— 配错会让所有老版本验签失败
+              $sigFile = "$exe.sig"
+              if (-not (Test-Path $sigFile)) { $bad.Add("缺少 $leaf.sig") }
+              else {
+                $sig = (Get-Content $sigFile -Raw -Encoding UTF8).Trim()
+                if ($sig -ne $plat.signature.Trim()) { $bad.Add('清单里的 signature 与该安装包的 .sig 不一致') }
+              }
+              # 5) 安装包内嵌版本必须是新版本：装完版本没变会触发无限「发现新版本」
+              $pv = (Get-Item $exe).VersionInfo.ProductVersion
+              if ($pv -ne $version) { $bad.Add("安装包 ProductVersion=$pv，与 $version 不一致（装完版本不变，会反复提示更新）") }
+              $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+              if ($mb -lt 1) { $bad.Add("安装包只有 $mb MB，明显不对") }
+              Write-Host "安装包 $leaf · $mb MB · ProductVersion=$pv"
+            }
+          }
+
+          # 6) 单文件演示版要跟着一起出
+          $single = "desktop/dist/desktop/classbeat-$version-single.html"
+          if (-not (Test-Path $single)) { $bad.Add("缺少单文件演示版 classbeat-$version-single.html") }
+
+          if ($bad.Count -gt 0) {
+            $bad | ForEach-Object { Write-Host "::error::更新链路自检：$_" }
+            throw "更新链路自检未通过（$($bad.Count) 条），已拦下这次发版"
+          }
+          Write-Host "::notice::更新链路自检通过：清单 / 签名 / 安装包版本 / 加速地址 全部一致"
+
       - name: 上传产物
         uses: actions/upload-artifact@v7
         with:
@@ -162,3 +217,25 @@ jobs:
             --notes "桌面版（推荐）：下载 ClassBeat_${version}_x64-setup.exe 双击安装——不需要管理员密码，装到本机用户目录，班级数据保留，装完自动建桌面图标、打开即全屏。已经在用旧版的不用重新下载，大屏右下角「⋯」→ 更新里点「检查更新」就能升上来（更新器读的是同一次发布的 latest.json）。只想看看效果：下载 classbeat-${version}-single.html 双击打开，不用安装（单文件版没有手机发消息，也不能自更新）。附件名用纯英文，是因为 GitHub 会把中文附件名净化成「1.-.-」，包内目录仍是中文；完整说明见仓库 CHANGELOG.md。" \
             --verify-tag
           echo "更新器入口：https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+
+      # 发布后回读：确认加速域名上的 latest.json 已经指向新版本。
+      # 不阻断发版（代理缓存可能有延迟），但留一条明确记录——老师反馈
+      # 「点了更新却说已是最新」时，先看这一步的结果就能分清是缓存还是别的问题。
+      - name: 发布后回读清单
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -sL --max-time 20 \
+              "https://ghfast.top/https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" \
+              | grep -o '"version": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+            echo "第 $i 次：加速域名上的清单版本 = ${got:-（取不到）}"
+            if [ "$got" = "$version" ]; then
+              echo "::notice::加速域名已指向 v$version，客户端点检查更新即可拿到"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::warning::加速域名清单仍未指向 v$version（多半是代理缓存）。客户端已带防缓存参数，稍后会自行取到；如长期不生效，检查 release 是否为草稿或预发布。"
+          exit 0

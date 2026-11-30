@@ -61,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "classbeat-tools"
-version = "0.5.18"
+version = "0.5.24"
 dependencies = [
  "chrono",
  "serde_json",

@@ -99,8 +99,8 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use super::{
-            build_download_urls, build_endpoint_urls, friendly, parse_prefixes, DEFAULT_PREFIXES,
-            MANIFEST_URL,
+            build_download_urls, build_endpoint_urls, friendly, parse_prefixes, with_cache_buster,
+            DEFAULT_PREFIXES, MANIFEST_URL,
         };
 
         #[test]
@@ -134,7 +134,10 @@ mod imp {
         fn endpoints_put_accelerated_mirror_first_and_github_last() {
             let urls = build_endpoint_urls(&DEFAULT_PREFIXES.iter().map(|s| s.to_string()).collect::<Vec<_>>());
             assert!(urls.len() >= 2, "必须是双源以上，不能只剩 GitHub：{urls:?}");
-            assert_eq!(urls.last().unwrap(), MANIFEST_URL, "GitHub 原地址必须兜底在最后");
+            assert!(
+                urls.last().unwrap().starts_with(MANIFEST_URL),
+                "GitHub 原地址必须兜底在最后：{urls:?}"
+            );
             assert!(
                 urls[..urls.len() - 1]
                     .iter()
@@ -145,7 +148,7 @@ mod imp {
             // 少了它会拼成 https://ghfast.tophttps://github.com/...，Url 解析
             // 仍成功、ends_with 也成立，但主机名错乱、运行时全部连不上。
             for u in &urls[..urls.len() - 1] {
-                assert!(u.ends_with(&format!("/{MANIFEST_URL}")), "前缀和清单之间缺 /：{u}");
+                assert!(u.contains(&format!("/{MANIFEST_URL}")), "前缀和清单之间缺 /：{u}");
                 assert!(u.contains("top/https://github.com") || u.contains("com/https://github.com") || u.contains("net/https://github.com"), "主机名与路径没分开：{u}");
             }
         }
@@ -155,6 +158,25 @@ mod imp {
             let text = "# 国内加速域名\nghfast.top   # 主\nhttps://gh-proxy.com\n\n  ghproxy.net  \n";
             let got = parse_prefixes(text);
             assert_eq!(got, vec!["ghfast.top/", "https://gh-proxy.com/", "ghproxy.net/"]);
+        }
+
+        // 防缓存：清单地址必须带分钟级参数。
+        // 缺了它，发版后旧机器在代理缓存到期前一直提示「已经是最新版」——
+        // 老师只会以为更新坏了（2026-11-30 加的）。
+        #[test]
+        fn endpoint_urls_carry_cache_buster() {
+            let urls = build_endpoint_urls(&["https://ghfast.top/".to_string()]);
+            for u in &urls {
+                assert!(u.contains("cb="), "缺防缓存参数：{u}");
+                assert!(u.contains("/latest.json"), "清单路径被破坏：{u}");
+            }
+            // 同一分钟内两次调用结果相同：否则每次检查都是新地址，白白增加回源
+            assert_eq!(
+                with_cache_buster("https://x/a.json"),
+                with_cache_buster("https://x/a.json")
+            );
+            // 地址本身已有 ? 时用 &
+            assert!(with_cache_buster("https://x/a.json?k=1").contains("?k=1&cb="));
         }
 
         #[test]
@@ -306,6 +328,27 @@ mod imp {
         DEFAULT_PREFIXES.iter().map(|s| s.to_string()).collect()
     }
 
+    /// 清单地址的防缓存参数：分钟级时间戳。
+    ///
+    /// `releases/latest/download/latest.json` 走的是国内加速域名代理，代理会把它
+    /// 缓存一段时间。发版后旧机器检查更新时可能仍拿到上一版清单，于是提示
+    /// 「已经是最新版」——老师以为更新坏了，其实只是缓存没到期。
+    /// 补一个按分钟变的参数即可穿透：同一分钟内反复检查仍复用代理，不至于
+    /// 把回源压得太狠。2026-11-30 实测三个加速域名（ghfast.top / gh-proxy.com /
+    /// ghproxy.net）带参数均返回完整合法清单。
+    fn cache_buster() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() / 60)
+            .unwrap_or(0)
+    }
+
+    /// 给清单地址补防缓存参数；地址本身已带 `?` 时改用 `&`。
+    fn with_cache_buster(url: &str) -> String {
+        let sep = if url.contains('?') { '&' } else { '?' };
+        format!("{url}{sep}cb={}", cache_buster())
+    }
+
     /// 构造更新源地址列表（纯函数，便于测试）：每个加速域名拼清单地址在前，
     /// GitHub 原地址最后兜底。updater 插件按顺序试，第一个返回有效清单的胜出
     /// （插件源码 updater.rs::check 已确认）。
@@ -324,7 +367,8 @@ mod imp {
         if !out.contains(&MANIFEST_URL.to_string()) {
             out.push(MANIFEST_URL.to_string());
         }
-        out
+        // 统一补防缓存参数。GitHub 原地址也补：教室出口若有缓存设备，同样会缓存它。
+        out.into_iter().map(|u| with_cache_buster(&u)).collect()
     }
 
     fn build_endpoints(app: &AppHandle) -> Result<Vec<String>, String> {
