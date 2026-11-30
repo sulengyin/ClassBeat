@@ -4,9 +4,7 @@
  *
  * 依赖：Three.js r128（本地 three.min.js，MIT）
  * 用法：
- *   <canvas id="valley"></canvas>
- *   <script src="three.min.js"></script>
- *   <script src="classbeat-flower-valley.js"></script>
+ *   canvas#valley + 本地 three.min.js + 本文件
  *   <script>
  *     var bg = ClassBeatFlowerValley.create({ canvas: document.getElementById('valley') });
  *     // bg.setTheme('night'); bg.toggleTheme(); bg.resize(); bg.dispose();

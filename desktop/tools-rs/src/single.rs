@@ -31,6 +31,11 @@ const APP_JS: &[&str] = &[
     "pinyin.js",
     "store.js",
     "runtime.js",
+    // 花谷背景：顺序必须和 app/index.html 里的 script 标签一致，
+    // 少了这三条，单文件打包会在「还有外部脚本没内联」那里失败。
+    "vendor/flower-valley/three.min.js",
+    "vendor/flower-valley/classbeat-flower-valley.js",
+    "vendor/flower-valley/mount.js",
     "screen.js",
     "templates.js",
     "setup.js",
