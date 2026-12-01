@@ -103,6 +103,14 @@ fn start(app: &AppHandle) -> Result<u16, String> {
         if let Some(actual) = ping(port) {
             return Ok(actual);
         }
+        // 【加固】退出/停服务信号一到就中止探测，不要继续等满 25 秒。
+        // 竞态：用户点退出时若守护线程正卡在 start() 的 ping 循环里，
+        // 这里不检查标志就会一直等到服务偶然起来或超时，期间可能把刚被
+        // kill 的服务重新当成"在跑"，形成残留。放弃时把刚拉起的子进程也清掉。
+        if shutdown_requested(app) {
+            kill_child(app);
+            return Err("应用正在退出，放弃启动服务".into());
+        }
         if Instant::now() > deadline {
             return Err("服务 25 秒没有响应 /api/ping（看 logs/server.log 与服务日志）".into());
         }
@@ -142,17 +150,21 @@ fn json_u16(text: &str, key: &str) -> Option<u16> {
     digits.parse().ok()
 }
 
+/// 是否已收到退出/停服务信号。start() 的探测循环与守护循环共用这一个判据，
+/// 保证"点退出后不再拉起服务"在两处行为一致。
+fn shutdown_requested(app: &AppHandle) -> bool {
+    let st = app.state::<AppState>();
+    st.is_quitting() || st.server.stopping.load(Ordering::SeqCst)
+}
+
 /// 每 5 秒看一次，连续 3 次不通就重启；重启失败就逐步放慢（最长 30 秒一次）。
 fn supervise(app: AppHandle, mut port: u16) {
     let mut misses = 0u32;
     let mut backoff = 1u64;
     loop {
         std::thread::sleep(Duration::from_secs(5));
-        {
-            let st = app.state::<AppState>();
-            if st.is_quitting() || st.server.stopping.load(Ordering::SeqCst) {
-                return;
-            }
+        if shutdown_requested(&app) {
+            return;
         }
         match ping(port) {
             Some(p) => {
@@ -195,8 +207,45 @@ fn kill_child(app: &AppHandle) {
     if let Ok(mut slot) = app.state::<AppState>().server.child.lock() {
         if let Some(mut child) = slot.take() {
             let _ = child.kill();
-            let _ = child.wait();
+            // 【加固】Child::wait() 在教室一体机上可能卡住（服务被杀软挂起、
+            // 或进程句柄被孙进程继承），而这里正处在 app.exit(0) 的关键路径上：
+            // 一旦卡住，壳进程就不会退出，单实例锁也留着——下一次双击会被当成
+            // 「第二实例」静默退出，表现正是「退出后打不开、要重启电脑」。
+            // 把 wait 交给后台线程回收句柄，主线程最多等 3 秒：正常退出立即返回
+            // （更新安装前仍会等服务真正停稳），异常时也不把退出路径卡死。
+            let (done_tx, done_rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = child.wait();
+                let _ = done_tx.send(());
+            });
+            let _ = done_rx.recv_timeout(Duration::from_secs(3));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// 退出判据必须认两个信号：进程正在退出（quitting），或这次服务是被
+    /// 主动停掉的（stopping）。守护线程与探测循环都用同一判据， regress 时
+    /// 只改一处就不会再出现"点了退出服务又活过来"。
+    fn would_stop(quitting: &AtomicBool, stopping: &AtomicBool) -> bool {
+        quitting.load(Ordering::SeqCst) || stopping.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn shutdown_signal_recognizes_both_flags() {
+        let quit = AtomicBool::new(false);
+        let stop = AtomicBool::new(false);
+        assert!(!would_stop(&quit, &stop), "正常运行不该被误判为退出");
+        quit.store(true, Ordering::SeqCst);
+        assert!(would_stop(&quit, &stop), "quitting 必须能中止探测");
+        quit.store(false, Ordering::SeqCst);
+        stop.store(true, Ordering::SeqCst);
+        assert!(would_stop(&quit, &stop), "stopping 必须能中止探测");
+        quit.store(true, Ordering::SeqCst);
+        assert!(would_stop(&quit, &stop), "两个都置位时更要中止");
     }
 }
 

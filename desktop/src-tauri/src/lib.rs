@@ -152,5 +152,9 @@ pub fn shutdown(app: &tauri::AppHandle) {
     }
     logging::info("准备退出：先停后台服务");
     server::stop(app);
+    // 【加固】把退出走到的位置写进日志：真机若再报"点了退出后打不开"，
+    // 看这一行在不在就能分清是卡在停服务（只有上一行）还是卡在进程退出，
+    // 不用再靠猜。server::stop 已有 3 秒超时兜底，不会在这里无限等。
+    logging::info("后台服务已停，请求进程退出");
     app.exit(0);
 }

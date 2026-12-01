@@ -437,6 +437,11 @@ mod imp {
             .on_before_exit(move || {
                 logging::info("更新安装前先停掉本地服务，避免文件占用");
                 crate::server::stop(&app_for_exit);
+                // 【加固】更新器装完是直接 std::process::exit(0)，会跳过
+                // Tauri 的 cleanup_before_exit，单实例命名锁就不会被释放。
+                // 锁一旦残留，用户装完再双击就被当成"第二实例"静默退出，
+                // 表现为"打不开、要重启电脑"。这里显式释放，确保退出干净。
+                tauri_plugin_single_instance::destroy(&app_for_exit);
             })
             .build()
             .map_err(|e| format!("更新器不可用：{e}"))?;
