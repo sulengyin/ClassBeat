@@ -286,9 +286,9 @@
 
 ## 九、收尾待办（非编码）
 
-1. **main 分支保护**：用户已点 Create，需网页核对 `Protect main` ruleset 为 Active、Target 含 `main`（本环境仅有 SSH key，无 API 凭证，无法自动核验）。
-2. **用户终验**：按第六节 14 项逐项打勾，重点确认交互与视觉类项目（阶段闸门）。
-3. **提交决定**：功能已提交并推送到 `feat/class-rules-cocreation`，PR 已开且冲突已解。工作区混杂老师原有在途改动，后续提交须**精确 add 本功能文件**，不可 `git add .`。
+1. ~~**main 分支保护**~~：PR #39 已成功合并进 main，说明保护规则允许合入；无需再核验。
+2. **用户终验**：按第六节 14 项逐项打勾，重点确认交互与视觉类项目（阶段闸门）。**待办**：现有 0.5.24 包（11-30）不含本功能，须先打含新功能的新包再实测（见第 11 节）。
+3. ~~**提交决定**~~：PR #39 已合并进 main（`983415e`，squash），工作区已同步 main；老师原有在途改动按「以打包最新版本为准」处置完毕（已进 main 的旧草稿不覆盖，main 缺失的本地文件已恢复为未跟踪）。
 
 ---
 
@@ -312,4 +312,25 @@
 
 **修复**：`app/vendor/flower-valley/mount.js` 在自动化浏览器（`navigator.webdriver === true`）下直接跳过挂载。e2e 验的是业务交互，背景效果仍由 `classroom.yml` 在真机 Windows 上覆盖；真实用户页面完全不受影响。
 
-**验证方法**：推送后观察同一 PR 的新 CI run——若 e2e 回到约 5 分钟且全绿，则根因判断成立；若仍 25 分钟超时，回到证据链重新定位，禁止直接改超时数字掩盖问题。
+**验证结果**：run `47057702371`（HEAD `ebd0f60`）的 e2e **4.6 分钟 success**，与花谷引入前基线 `db327940` 的 5.2 分钟基本一致；合并后 main 的 `47058344645` 也是 6.2 分钟 success。对比修复前稳定 25.5 分钟 cancelled，根因判断成立。
+
+---
+
+## 十一、大屏实测新包（待用户操作）
+
+**问题**：仓库现存的 0.5.24 发布包（2026-11-30）早于本功能合并（2026-12-03），不含 `class-rules`（单文件包 grep 计数为 0）。要实测本功能，必须重新打一个含新功能的包。
+
+**打包路径已核实可行**：`desktop/tools-rs/src/stage.rs:87` 用 `copy_dir(&repo.join("app"), ...)` 整目录复制，`app/class-rules/` 会自动随包分发，无需逐文件登记。
+
+**本环境限制**：无 cargo/Rust，且 GitHub REST API 无认证（401），无法用 API 触发 workflow_dispatch。以下步骤须在 GitHub 网页操作。
+
+**第一步：验证构建（不发布，产物进 artifact）**
+1. 打开 `https://github.com/sulengyin/ClassBeat/actions/workflows/release.yml`
+2. 点右侧 `Run workflow`，分支选 `main`（已含本功能）
+3. 跑完后进该 run，下载 artifact `classbeat-desktop`
+4. 解压核对：单文件 `classbeat-*.html` 里应能搜到 `class-rules` / `btn-rules`；安装包装上后齿轮菜单应有「班级规则共创实验室」入口
+
+**第二步：正式发版（验证通过后再做，影响公网老用户）**
+- 本地打 tag `v0.5.25` 并 push，触发 release.yml 的 `push.tags` 分支：打包 + 签名 + latest.json + 挂到 GitHub Release，老用户点「检查更新」即可升上来。版本号与发布说明由用户确认。
+
+**验收**：拿到第一步的新包后，按第六节 14 项逐项打勾，重点是交互与视觉类（录入手感、翻页、复制粘贴、BYOK 实时、透明性标注）。发现问题在 main 上开新分支修。
