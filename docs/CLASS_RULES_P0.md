@@ -288,4 +288,28 @@
 
 1. **main 分支保护**：用户已点 Create，需网页核对 `Protect main` ruleset 为 Active、Target 含 `main`（本环境仅有 SSH key，无 API 凭证，无法自动核验）。
 2. **用户终验**：按第六节 14 项逐项打勾，重点确认交互与视觉类项目（阶段闸门）。
-3. **提交决定**：功能在 `feat/class-rules-cocreation`（未提交）。工作区混杂老师原有在途改动，提交须**精确 add 本功能文件**，不可 `git add .`。建议命令见交付说明。
+3. **提交决定**：功能已提交并推送到 `feat/class-rules-cocreation`，PR 已开且冲突已解。工作区混杂老师原有在途改动，后续提交须**精确 add 本功能文件**，不可 `git add .`。
+
+---
+
+## 十、e2e 卡死根因调查与修复（2026-12-03）
+
+**现象**：2026-11-30 起 CI 的 `e2e` job 稳定跑满 25 分钟（中途试调 40 分钟也一样）后被杀，结论显示 `cancelled`；unit / variants / parity 全绿。
+
+**证据链（逐项核对后才定根因）**：
+
+| 核对项 | 结果 |
+|---|---|
+| `cancelled` 是不是被 push 取消 | 不是。e2e 时长精确等于 job 超时（25:32 / 40:40），GitHub 把「job 超时」也记成 `cancelled` |
+| 卡在哪一步 | check-run annotations 显示前置步骤全部秒级成功，唯一卡住的是 `跑浏览器测试`（`npx playwright test`），24–39 分钟 |
+| 具体报错 | `screen.spec.js:198`、`:132`、`duty-roles.spec.js:47` 三处 `locator.click` / `page.evaluate` 报 `Test timeout of 60000ms exceeded`，日志停在 `done scrolling` 之后；连 `page.evaluate` 都超时，说明主线程被占满，不是选择器写错 |
+| 是不是本次新功能引入 | 不是。main 基线 `2b20d24` 同样卡死 |
+| 分界线在哪 | 花谷引入前 `db327940`（11-29 16:24）e2e **5.2 分钟 success**；引入花谷的 `4ef3dd93`（11-30 00:32）起**全部 25.5 分钟 cancelled** |
+| 花谷提交改了什么 | 只加 `#flower-valley` 画布 + 3 个 vendor 脚本，无任何业务改动 |
+| 渲染负载 | `classbeat-flower-valley.js`：51000 个粒子（34000+17000）+ `antialias:true`，`requestAnimationFrame` 每帧无节流 `renderer.render()`；即使「关闭动效」也照常全量渲染 |
+
+**根因**：花谷花海的 Three.js 场景在无 GPU 的 headless runner 上走 SwiftShader 软件渲染，逐帧全量重绘 5 万粒子占满主线程，Playwright 的点击判定与 `page.evaluate` 因此逐个 60 秒超时，重试累积后 job 跑满超时被杀。此前「main 基线既有问题」只描述了现象、未定位触发源，现予更正。
+
+**修复**：`app/vendor/flower-valley/mount.js` 在自动化浏览器（`navigator.webdriver === true`）下直接跳过挂载。e2e 验的是业务交互，背景效果仍由 `classroom.yml` 在真机 Windows 上覆盖；真实用户页面完全不受影响。
+
+**验证方法**：推送后观察同一 PR 的新 CI run——若 e2e 回到约 5 分钟且全绿，则根因判断成立；若仍 25 分钟超时，回到证据链重新定位，禁止直接改超时数字掩盖问题。

@@ -8,6 +8,14 @@
 (function (root) {
   'use strict';
 
+  /* 自动化浏览器（Playwright / Puppeteer）会把 navigator.webdriver 置为 true。
+     花谷是全屏 WebGL：51000 个粒子 + 抗锯齿，逐帧无节流全量重绘。headless
+     runner 没有 GPU，走 SwiftShader 软件渲染时主线程被长期占满，Playwright
+     的点击 actionability 判定与 page.evaluate 因此逐个 60s 超时，整个 e2e
+     从引入花谷前的 5.2 分钟全绿变成稳定 25.5 分钟超时（2026-11-30 起）。
+     e2e 验的是业务交互，背景效果由 classroom.yml 在真机 Windows 上验。 */
+  if (root.navigator && root.navigator.webdriver) return;
+
   var canvas = document.getElementById('flower-valley');
   if (!canvas || !root.ClassBeatFlowerValley) return;
 
