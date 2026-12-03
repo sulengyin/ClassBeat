@@ -131,7 +131,7 @@ const document = {
 const BTN_IDS = new Set(["warn-title", "btn-help", "btn-min", "btn-exit",
   "exitCancel", "exitGo", "guideSkip", "guideNext", "guidePrev",
   "cbCorner", "cbCornerPrev", "cdAuto", "cdDone"]);
-["cls", "date", "clock", "sec", "main", "band", "bandText", "stageTip", "spine", "heroMain", "heroSub", "heroTask", "after", "chips",
+["cls", "date", "clock", "sec", "main", "band", "bandText", "stageSticky", "stageStickyText", "spine", "heroMain", "heroSub", "heroTask", "after", "chips",
  "duty", "dutyDetail", "warn", "warn-title", "warn-text", "corner", "menu",
  "btn-cd", "btn-full", "btn-reduce", "btn-edit", "btn-gear", "btn-demo", "btn-theme", "btn-phone",
  "btn-update", "update-dot", "btn-help", "btn-min", "btn-exit",
@@ -408,9 +408,9 @@ global.Store.patchTexts({
   stage: { before: { title: "早上好", note: "戴好红领巾，打扫好个人卫生。" } }
 });
 Screen.render();
-check(document.getElementById("after").textContent.indexOf("戴好红领巾") >= 0,
-  "晨间自主管理期间一句话仍是到校那句",
-  document.getElementById("after").textContent);
+check(document.getElementById("stageStickyText").textContent.indexOf("戴好红领巾") >= 0,
+  "晨间自主管理期间一句话贴在右侧便利贴",
+  document.getElementById("stageStickyText").textContent);
 check(!!document.querySelector(".reminder-line"),
   "提醒和这句话不同时，黄色贴纸仍在");
 global.Store.patchTexts({ reminders: { "default": "戴好红领巾，打扫好个人卫生。" } });
@@ -460,8 +460,9 @@ check(h32.h <= 30.2, "长句折行后不超 30vmin", h32.lines + " 行 / " + h32
 check(h32.h + 5.9 <= 41, "标题 + 第二行仍在 41vmin 的旧预算内",
   (h32.h + 5.9).toFixed(1) + "vmin");
 check(!!document.querySelector(".reminder-line"), "长句时黄色贴纸没被顶掉");
-check(document.getElementById("after").textContent.indexOf("坐直") >= 0,
-  "第二行还是晨间那句", document.getElementById("after").textContent);
+check(document.getElementById("stageStickyText").textContent.indexOf("坐直") >= 0,
+  "第二行还是晨间那句，贴在右侧便利贴",
+  document.getElementById("stageStickyText").textContent);
 
 const sEmpty = bigText("   ");
 check(heroText() === "晨间自主管理", "大字只有空白时回退，主视觉不空", JSON.stringify(heroText()));
@@ -489,6 +490,8 @@ check(document.getElementById("band").textContent === "紧急通知", "紧急通
   document.getElementById("band").textContent);
 check(document.body.dataset.alert === "1", "红框被打开");
 check(document.body.dataset.tone === "red", "整屏语气切到红");
+check(!document.getElementById("stageSticky").classList.contains("show"),
+  "紧急通知接管时右侧便利贴让位");
 const nsz = parseFloat(document.getElementById("heroMain").style.fontSize);
 check(nsz >= 8, "长通知的字号仍然够大", nsz.toFixed(1) + "vmin");
 
@@ -674,34 +677,38 @@ check(document.getElementById("after").textContent.indexOf(pmFirst) >= 0,
 global.Store.resetConfig();
 Screen.render();
 
-/* 真机反馈 2026-11-20：大课间提示语的三条规则。
+/* 真机反馈 2026-11-20 + 2026-12-03 规格变更：时段提示语的三条规则。
    ① 准备窗口（上课前十分钟）起提示语整体让位，不再拼在「下一节」后面；
-   ② 倒计时接管主视觉时提示语上移到数字上方（#stageTip）；
+   ② 提示语统一贴右侧独立便利贴（#stageSticky），不再在主视觉下方/上方来回搬；
    ③ 逐段勾选倒计时真正接管显示（0.3.14 弹窗的债：card.countdown 无人消费）。 */
 const ritualTip = (global.Runtime.day("2026-11-05").timeline
   .filter(b => b.type === "ritual")[0] || {}).tip || "";
+const sticky = document.getElementById("stageSticky");
+const stickyText = () => document.getElementById("stageStickyText").textContent;
+const stickyShown = () => sticky.classList.contains("show");
 check(ritualTip !== "", "夹具里有大课间提示语可用", ritualTip);
 check(document.getElementById("after").textContent.indexOf(ritualTip) < 0,
-  "大课间收尾：时段提示语不再垫在「下一节」后面",
+  "大课间收尾：提示语不再垫在「下一节」后面",
   document.getElementById("after").textContent);
-check(document.getElementById("stageTip").textContent === "",
-  "收尾在准备窗口内：提示语不上移（整体让位）");
+check(!stickyShown(),
+  "收尾在准备窗口内：右侧便利贴也让位");
 
 global.__rhythmTime = 9 * 60 + 10;   // 大课间前段：无倒计时、无准备窗口
 Screen.render();
-check(document.getElementById("after").textContent.indexOf(ritualTip) >= 0,
-  "大课间前段：提示语还是老位置（主视觉下面单独一行）",
+check(stickyShown() && stickyText().indexOf(ritualTip) === 0,
+  "大课间前段：提示语贴在右侧独立便利贴",
+  stickyText());
+check(document.getElementById("after").textContent.indexOf(ritualTip) < 0,
+  "便利贴显示时，主视觉下方不再重复同一句",
   document.getElementById("after").textContent);
-check(document.getElementById("stageTip").textContent === "",
-  "无倒计时时提示语不上移");
 
 global.Store.setPref("cdMode", "all");   // 全程倒计时：与提示语共存
 Screen.render();
-check(document.getElementById("stageTip").textContent.indexOf(ritualTip) === 0,
-  "倒计时接管时提示语上移到数字上方",
-  document.getElementById("stageTip").textContent);
+check(stickyShown() && stickyText().indexOf(ritualTip) === 0,
+  "倒计时接管时提示语仍在右侧便利贴，不上移、不重复",
+  stickyText());
 check(document.getElementById("after").textContent.indexOf(ritualTip) < 0,
-  "提示语上移后原位置不再重复");
+  "倒计时接管后原位置仍不重复");
 global.Store.setPref("cdMode", "auto");
 
 global.Store.setPref("cdPicks", { ritual: true });   // 勾选大课间倒计时

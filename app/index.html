@@ -339,15 +339,41 @@ body[data-focus="countdown"] .hero-main{color:var(--accent)}
 }
 .after:empty{display:none}
 
-/* 时段提示语的上方位：倒计时接管主视觉时，提示语上移到数字上方
-   （贴着顶栏时段标签），不再垫在主视觉下面。平时为空不占位。 */
-.stage-tip{
-  position:relative;z-index:1;
-  font-size:4.2vmin;font-weight:700;color:var(--card-ink);
-  margin:0 0 1vmin;line-height:1.4;max-width:104vmin;
-}
-.stage-tip:empty{display:none}
 @keyframes after-in{from{opacity:0;transform:translateY(1vmin)}to{opacity:1;transform:none}}
+
+/* 时段提示语：右侧独立便利贴。
+   大屏是单栏、右边大片留白，所以做成 body 直系 fixed 浮层，不动 main 的网格
+   （index.html:111 的 minmax(0,1fr) 是为修值日条撑宽，不能改）。
+   只有当前时段有提示语才贴出来；教室大屏上它和主视觉是并排的两件事，
+   短句仍限 24 字，不挤占「下一节」和倒计时。 */
+.stage-sticky{
+  display:none;position:fixed;right:3.2vmin;top:21vmin;z-index:55;
+  width:min(34vmin,30vw);min-width:23vmin;
+  padding:3.4vmin 2.6vmin 2.6vmin;
+  background:var(--yellow);color:#31231A;
+  border:.42vmin solid var(--line);
+  border-radius:1.2vmin 2.2vmin 1.4vmin 1.6vmin;
+  box-shadow:.9vmin .9vmin 0 rgba(58,42,30,.20),0 1.6vmin 4vmin rgba(58,42,30,.12);
+  transform:rotate(-1.1deg);pointer-events:none;
+}
+.stage-sticky.show{display:block;animation:sticky-in .5s var(--e-spring) backwards}
+/* 胶带：贴纸不是浮在空中的卡片，得有"粘上去"的那一截 */
+.stage-sticky .sticky-tape{
+  position:absolute;left:50%;top:-2.3vmin;transform:translateX(-50%) rotate(-3deg);
+  width:13vmin;height:3.4vmin;
+  background:rgba(255,255,255,.55);border:.2vmin solid rgba(58,42,30,.18);
+  border-radius:.4vmin;
+}
+.sticky-head{display:flex;align-items:center;justify-content:space-between;gap:1vmin;
+  font-size:2.6vmin;font-weight:900;letter-spacing:.08em}
+.sticky-from{flex:none;font-size:1.9vmin;font-weight:700;letter-spacing:0;
+  padding:.3vmin 1vmin;border:.24vmin solid rgba(49,35,26,.38);border-radius:1vmin}
+.sticky-text{margin-top:1.6vmin;font-size:3.5vmin;font-weight:800;line-height:1.45;
+  overflow-wrap:anywhere}
+@keyframes sticky-in{
+  from{opacity:0;transform:translateY(-1.6vmin) rotate(-1.1deg) scale(.96)}
+  to{opacity:1;transform:rotate(-1.1deg)}
+}
 
 /* 晨间那句「戴好红领巾…」有时是正文（提醒贴纸与它重复时贴纸不出现），
    这时动的是这句话本身。align-self 让它按文字宽度收缩，缩放中心才落在字上，
@@ -678,6 +704,7 @@ body[data-reduce="1"] .chip,
 body[data-reduce="1"] .after,
 body[data-reduce="1"] .notice-bar{animation:none!important}
 body[data-reduce="1"] .reminder-line{animation:none!important}
+body[data-reduce="1"] .stage-sticky.show{animation:none}
 body[data-reduce="1"] .tk-strip{transition:none!important}
 
 /* 状态切换：只播一次 */
@@ -1347,12 +1374,18 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 
   <div class="spine" id="spine"></div>
   <div class="band" id="band"><span class="dot"></span><span id="bandText"></span></div>
-  <p class="stage-tip" id="stageTip"></p>
   <h1 class="hero"><span class="hero-main" id="heroMain"></span><span class="hero-sub" id="heroSub"></span></h1>
   <p class="hero-task" id="heroTask"></p>
   <div class="after" id="after"></div>
   <div class="chips" id="chips"></div>
 </main>
+
+<!-- 时段提示语：独立便利贴，贴在右侧留白处。内容由 screen.js 从时段卡 note 同步 -->
+<div class="stage-sticky" id="stageSticky">
+  <span class="sticky-tape" aria-hidden="true"></span>
+  <div class="sticky-head"><b>本时段约定</b><span class="sticky-from">规则共创</span></div>
+  <div class="sticky-text" id="stageStickyText"></div>
+</div>
 
 <footer id="footer">
   <div class="duty-label">此刻值日</div>
