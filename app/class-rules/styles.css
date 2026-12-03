@@ -566,6 +566,63 @@ button{cursor:pointer}
 .tip-item-draft:focus{outline:none;border-color:var(--orange)}
 .tip-item-actions{display:flex;gap:.8vmin}
 
+/* 按条件出示：教师一句话 → AI 解析 → 逐条确认 */
+.rule-parse{
+  background:var(--paper-2);border:.2vmin solid var(--line-soft);border-radius:1vmin;
+  padding:1.6vmin 1.8vmin;display:flex;flex-direction:column;gap:1.2vmin;
+}
+.rule-parse-head{display:flex;align-items:baseline;gap:1.2vmin;flex-wrap:wrap}
+.rule-parse-head strong{font-size:2.2vmin;color:var(--ink)}
+.rule-parse-head span{font-size:1.6vmin;color:var(--ink-2)}
+.rule-parse-row{display:flex;align-items:stretch;gap:1vmin}
+.rule-parse-row textarea{
+  flex:1;min-width:0;resize:none;background:var(--cream);color:var(--ink);
+  border:var(--bw) solid var(--line-soft);border-radius:.7vmin;
+  padding:1vmin 1.2vmin;font-size:2vmin;line-height:1.5;
+}
+.rule-parse-row textarea:focus{outline:none;border-color:var(--orange)}
+.rule-parse-row .btn{flex:none}
+.rule-source{font-size:1.5vmin;color:var(--ink-2);min-height:2vmin}
+.rule-source.live{color:var(--green);font-weight:700}
+.rule-draft-list,.rule-saved-list{display:flex;flex-direction:column;gap:1vmin}
+.rule-draft{
+  background:var(--cream);border:.2vmin solid var(--line);border-radius:.9vmin;
+  padding:1.2vmin 1.4vmin;display:flex;flex-direction:column;gap:.8vmin;
+}
+.rule-draft-head{display:flex;align-items:center;gap:1vmin;flex-wrap:wrap}
+.rule-draft-head b{font-size:1.8vmin;color:var(--ink)}
+.rule-desc{font-size:1.6vmin;color:var(--ink-2);background:rgba(255,214,79,.35);
+  padding:.2vmin .8vmin;border-radius:.5vmin}
+.rule-fields{display:flex;align-items:center;gap:.8vmin;flex-wrap:wrap}
+.rule-fields select,.rule-fields input[type=text]{
+  background:var(--paper);color:var(--ink);border:.2vmin solid var(--line-soft);
+  border-radius:.6vmin;padding:.6vmin .8vmin;font-size:1.7vmin;
+}
+.rule-days{display:flex;gap:.4vmin}
+.rule-day{
+  width:3.2vmin;height:3.2vmin;padding:0;border:.2vmin solid var(--line-soft);
+  border-radius:.5vmin;background:var(--paper);color:var(--ink-2);
+  font-size:1.5vmin;cursor:pointer;
+}
+.rule-day.on{background:var(--yellow);border-color:var(--line);color:var(--ink);font-weight:800}
+.rule-text{
+  width:100%;background:var(--paper);color:var(--ink);
+  border:.2vmin solid var(--line-soft);border-radius:.6vmin;
+  padding:.8vmin 1vmin;font-size:1.9vmin;resize:none;
+}
+.rule-saved-head{font-size:1.7vmin;font-weight:800;color:var(--ink-2);
+  border-top:.2vmin dashed var(--line-soft);padding-top:1vmin}
+.rule-saved{
+  display:flex;align-items:center;gap:1vmin;flex-wrap:wrap;
+  background:rgba(255,214,79,.25);border-radius:.6vmin;padding:.7vmin 1vmin;
+  font-size:1.6vmin;color:var(--ink);
+}
+.rule-saved .rule-desc{background:rgba(255,214,79,.6)}
+.rule-saved .btn{margin-left:auto}
+.rule-feedback{min-height:2vmin;font-size:1.7vmin;font-weight:700;color:var(--green)}
+.rule-feedback.warn{color:var(--orange)}
+.rule-hint{font-size:1.6vmin;color:var(--ink-3)}
+
 /* ---------- 滚动条 ---------- */
 .page-body::-webkit-scrollbar,.opinion-list::-webkit-scrollbar{width:1vmin}
 .page-body::-webkit-scrollbar-thumb,.opinion-list::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:1vmin}

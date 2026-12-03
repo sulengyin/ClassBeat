@@ -59,6 +59,25 @@
 
 ---
 
+## 规格变更记录 4（2026-12-03，用户第四轮：提示语按条件触发）
+
+**用户原话要点**：「目前你依然处于规定三个时段，但实际上用户的需求可能是多样的，比如每个课间出示、每次数学课前出示、每周二的中午出示等等，这个需要 AI 识别出设置什么时间段，并且呈现出来给用户确认。」经确认，AI 的输入来源是**教师写一句话**，AI 解析成结构化条件后呈现确认。
+
+**先澄清两件事**：① 「三个时段」是旧认知——`deriveSlots()` 实际 10 个，三个来自 `edit.js:687` 的 `STAGES`（写 `texts.stage` 的大字，不是提示语）；② 查到真缺陷——`rhythm.js:346` 原先无条件把课间 `card.note` 重写成默认文案，导致写给「课间」的提示语永远不显示，已一并修复。
+
+据此实现：
+
+- **数据模型**：新增 `texts.tipRules` 数组，与旧 `texts.tips` 并存，不动旧数据。每条 `{id, match:{type,subject?,days?,slot?}, text, description}`。三类条件：`each-break`（每个课间）、`before-subject`（某科课前，命中下一节科目）、`weekday-slot`（每周几某时段）。优先级：条件规则 > 固定时段提示语 > 系统默认文案。
+- **AI 解析**：`ai.js` 新增 `parseTipRules(input, cfg)`，prompt 要求输出结构化 `match` + ≤24 字短句，二次校验走 `tips.js:normalizeRules`（禁用词、条件字段、去重）；未配置 / 无 fetch / 失败 / 超时一律本地正则解析兜底并如实标注来源。
+- **确认 UI**：第 6 页新增「按条件出示」区——教师写一句话 →「AI 解析条件」→ 逐条呈现条件描述、可改的类型/星期/科目/时段、提示语输入框、确定 / 取消。只有点「确定修改」才写 `Store.patchTexts({tipRules})`；「取消」不写入；已生效列表可逐条删除。
+- **匹配引擎**：`rhythm.js` 在卡片生成处求值条件（`day.weekday`、`_next.subject`、时段类型均可拿到），主屏不加载 `class-rules` 子模块脚本，故匹配逻辑在 `rhythm.js` 与 `tips.js` 各实现一份（与 days 解析现状一致）。
+- **让位调整**：`screen.js:stickyTip()` 对 `ruleTip` 不再因准备窗口让位——「每次数学课前」本来就该在准备窗口出现。
+- **回归**：新增 `tools/test_tip_rules.js` 26/26；`test_rules_ui.js` 36→43（新增 6 个 DOM id + 1 个绑定断言）；`test_rhythm.js` 保持 99/99（课间覆盖缺陷修复未破坏原有准备文案）。全部登记 CI。
+
+**未变**：AI 连接设置、BYOK 直连、匿名边界、默认离线、教师确认权、固定时段提示语链路全部保持原样。
+
+---
+
 ## 零、结论摘要
 
 1. **可以做，且应当作为桌面 app 内功能视图开发**。项目已 app 化（`release/ClassBeat_0.5.24_x64-setup.exe` + 内置 Python 服务 + kiosk 浏览器）；新增 `app/class-rules/` 随桌面 app 分发、从 app 内进入，**不退回独立网页或单文件版**。

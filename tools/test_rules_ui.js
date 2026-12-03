@@ -26,8 +26,17 @@ check(/下一页/.test(nextBtn) && /nav-arrow/.test(nextBtn), "右下角为「�
 check(!/curlPaper|curl-svg|C88 36/.test(html), "卷角三角形 SVG 已移除");
 check(/class="page-nav/.test(html), "按钮改用 page-nav 样式类");
 
-/* ---------- 2. 关联页自动跳转 ---------- */
 const appJs = read("app/class-rules/app.js");
+
+/* 按条件出示：输入框、解析按钮、草稿/已生效列表都要在位且接上事件 */
+["rule-input", "btn-rule-parse", "rule-source", "rule-draft-list", "rule-saved-list", "rule-feedback"]
+  .forEach(function (id) {
+    check(html.indexOf('id="' + id + '"') >= 0, "条件面板有 #" + id);
+  });
+check(/\$\("btn-rule-parse"\)\.addEventListener\("click", parseRules\)/.test(appJs),
+  "「AI 解析条件」按钮已绑定 parseRules");
+
+/* ---------- 2. 关联页自动跳转 ---------- */
 const selectPlanFn = (appJs.match(/function selectPlan\(id\)[\s\S]*?\n  }/) || [""])[0];
 const applyDraftBind = (appJs.match(/\$\("btn-apply-draft"\)\.addEventListener\([\s\S]*?\n    }\);/) || [""])[0];
 check(/goTo\(4\)/.test(selectPlanFn), "03 选讨论基础后自动跳 04（goTo(4)）");

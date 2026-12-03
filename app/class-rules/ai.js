@@ -466,6 +466,90 @@
     });
   }
 
+  /* ---------- 教师一句话 → 结构化触发条件（2026-12-03，用户新需求）----------
+     教师写「每周二中午提醒大家带跳绳」，AI 输出 {match, text, description}；
+     由 UI 逐条呈现给教师确认，确认前不写任何数据。
+     match.type 只有三种：each-break / before-subject / weekday-slot。
+     未配置实时 AI、超时、非法返回一律本地正则解析兜底，如实标注来源。 */
+  var RULE_SYSTEM = [
+    "你是小学班级提示语的触发条件解析器。教师会写一句自然语言，说明想在什么时候出示什么提示。",
+    "请解析成结构化 JSON，只输出 JSON，不要 markdown、不要解释：",
+    '{"items":[{"description":"用中文复述触发时机","match":{"type":"each-break|before-subject|weekday-slot","subject":"科目名（仅 before-subject）","days":[1-5]（仅 weekday-slot，1=周一）,"slot":"时段名（仅 weekday-slot）"},"text":"一条不超过24字的提示语"}]}',
+    "type 只能取三种之一：each-break（每个课间）、before-subject（每次某科课前）、weekday-slot（每周几的某时段）。",
+    "before-subject 必须填 subject；weekday-slot 必须填 days 和 slot；each-break 不需要其他字段。",
+    "时段名用这些规范写法：晨间自主管理、课间、大课间、眼保健操、午餐、午间、课后服务 · 第一时段、课后服务 · 第二时段、放学以后、休息日。",
+    "提示语要具体可执行、语气友善，不超过 24 个汉字；禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息。",
+    "拿不准条件时宁可少输出，不要猜一个条件。教师写的是多个时机就输出多条。"
+  ].join("\n");
+
+  function buildRuleRequest(input, cfg) {
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: RULE_SYSTEM },
+            { role: "user", content: "教师的话：" + String(input || "") }
+          ],
+          temperature: 0.2
+        })
+      }
+    };
+  }
+
+  function parseTipRules(input, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var T = root.ClassRulesTips;
+    function local(reason) {
+      var one = T && T.localParseRule ? T.localParseRule(input) : null;
+      var items = one ? [one] : [];
+      if (T && T.normalizeRules) items = T.normalizeRules(items);
+      return {
+        items: items,
+        meta: { isDemo: true, source: "本地解析（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!String(input || "").trim()) return Promise.resolve(local("empty-input"));
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildRuleRequest(input, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload || !Array.isArray(payload.items)) throw new Error("返回内容不是合法 items 列表");
+      /* 二次校验：字段、禁用词、条件合法性都在 tips.js 里，AI 返回的草稿一律过一遍 */
+      var items = T && T.normalizeRules ? T.normalizeRules(payload.items) : payload.items;
+      if (!Array.isArray(items) || !items.length) throw new Error("没有一条合规的触发条件");
+      return { items: items, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
   return {
     LS: LS,
     loadConfig: loadConfig,
@@ -488,6 +572,9 @@
     buildBatchTipRequest: buildBatchTipRequest,
     validateBatchTipText: validateBatchTipText,
     localBatchTips: localBatchTips,
-    rewriteAllTips: rewriteAllTips
+    rewriteAllTips: rewriteAllTips,
+    RULE_SYSTEM: RULE_SYSTEM,
+    buildRuleRequest: buildRuleRequest,
+    parseTipRules: parseTipRules
   };
 });

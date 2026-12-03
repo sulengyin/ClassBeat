@@ -93,6 +93,154 @@
     return first;
   }
 
+  /* ---------- 按条件触发的提示语（2026-12-03，用户新需求）----------
+     固定时段名表达不了「每个课间」「每次数学课前」「每周二中午」。
+     新增独立的 texts.tipRules 数组，与旧 texts.tips 并存、互不破坏：
+       { id, match: {type, subject?, days?, slot?}, text, description }
+     三类 match：
+       each-break      每个课间（普通课间实例，含大课间）
+       before-subject  每次某科课前（下一节是该科目时）
+       weekday-slot    每周几的某个时段
+     优先级：条件规则 > 固定时段提示语 > 系统默认文案。 */
+  var RULE_TYPES = [
+    { type: "each-break",     label: "每个课间" },
+    { type: "before-subject", label: "某科课前" },
+    { type: "weekday-slot",   label: "每周几的某时段" }
+  ];
+  var WEEKDAYS = ["周一", "周二", "周三", "周四", "周五"];
+  var SLOT_ALIASES = { "中午": "午间", "午休": "午间", "早读": "晨间自主管理", "放学": "放学以后" };
+  /* 与 ai.js 的 BANNED 对齐：规则提示语也要过一遍禁用词，AI 输出和手写草稿都拦 */
+  var BANNED = ["笨蛋", "蠢", "差生", "罚站", "惩罚", "羞辱", "滚出去", "废物", "没救", "拖后腿"];
+  function hasBanned(text) {
+    var s = String(text || "");
+    for (var i = 0; i < BANNED.length; i++) if (s.indexOf(BANNED[i]) >= 0) return true;
+    return false;
+  }
+
+  function ruleType(type) {
+    for (var i = 0; i < RULE_TYPES.length; i++) if (RULE_TYPES[i].type === type) return RULE_TYPES[i];
+    return null;
+  }
+
+  function canonicalSlot(slot) {
+    var s = String(slot == null ? "" : slot).trim();
+    return SLOT_ALIASES[s] || s;
+  }
+
+  function describeRule(match) {
+    if (!match) return "";
+    if (match.type === "each-break") return "每个课间";
+    if (match.type === "before-subject") return "每次" + (match.subject || "某科") + "课前";
+    if (match.type === "weekday-slot") {
+      var ds = (match.days || []).map(function (d) { return WEEKDAYS[d - 1] || ""; })
+        .filter(Boolean).join("、");
+      return "每" + ds + " · " + (match.slot || "某时段");
+    }
+    return "";
+  }
+
+  /* 校验并归一化一条规则。无效返回 null，不抛错。 */
+  function normalizeRule(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    var m = raw.match;
+    if (!m || typeof m !== "object") return null;
+    var type = String(m.type || "");
+    if (!ruleType(type)) return null;
+    var match = { type: type };
+    if (type === "before-subject") {
+      var subject = String(m.subject || "").trim();
+      if (!subject) return null;
+      match.subject = subject;
+    } else if (type === "weekday-slot") {
+      var days = (Array.isArray(m.days) ? m.days : [])
+        .map(function (d) { return Number(d); })
+        .filter(function (d) { return d >= 1 && d <= 5; });
+      /* 去重、升序，保证「周二、周二」不会存两条 */
+      days = days.filter(function (d, i) { return days.indexOf(d) === i; }).sort();
+      var slot = canonicalSlot(m.slot);
+      if (!days.length || !slot) return null;
+      match.days = days;
+      match.slot = slot;
+    }
+    var text = shortenTip(raw.text);
+    if (!text || hasBanned(text)) return null;
+    return {
+      id: String(raw.id || ("r_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7))),
+      match: match,
+      text: text,
+      description: String(raw.description || "").trim() || describeRule(match)
+    };
+  }
+
+  /* 一次解析多条：去重（同条件只留一条）、限长、保留合法项。 */
+  function normalizeRules(rawItems) {
+    var out = [], seen = {};
+    (Array.isArray(rawItems) ? rawItems : []).forEach(function (it) {
+      var r = normalizeRule(it);
+      if (!r) return;
+      var sig = JSON.stringify(r.match);
+      if (seen[sig]) return;
+      seen[sig] = true;
+      out.push(r);
+    });
+    return out;
+  }
+
+  /* 一条规则是否命中当前卡片。ctx: { type, name, weekday, nextSubject }。
+     只在 rhythm.js 生成卡片时调用，那里才有下一节科目和今天周几。 */
+  function ruleMatches(rule, ctx) {
+    if (!rule || !rule.match || !ctx) return false;
+    var m = rule.match;
+    if (m.type === "each-break") {
+      return ctx.type === "break" || (ctx.type === "ritual" && /课间/.test(ctx.name || ""));
+    }
+    if (m.type === "before-subject") {
+      return !!(ctx.nextSubject && ctx.nextSubject === m.subject);
+    }
+    if (m.type === "weekday-slot") {
+      var days = m.days || [];
+      var dayOk = !days.length || days.indexOf(Number(ctx.weekday)) >= 0;
+      /* 与 rhythm.js 同逻辑：时段名可能被运行时改成「午间休息」，用前缀匹配兼容 */
+      var want = canonicalSlot(m.slot);
+      var slotOk = ctx.type === want || canonicalSlot(ctx.name).indexOf(want) === 0;
+      return dayOk && slotOk;
+    }
+    return false;
+  }
+
+  /* 本地兜底解析：教师写一句话，没配实时 AI 时用正则认条件。
+     认不出条件就返回 null（不编造），UI 会提示改成手动选条件。 */
+  function localParseRule(input) {
+    var s = String(input || "").trim();
+    if (!s) return null;
+    var m = null, rest = s;
+    var hit = s.match(/每次(.{1,8}?)课前/);
+    if (hit) {
+      m = { type: "before-subject", subject: hit[1].trim() };
+      rest = s.replace(hit[0], "");
+    } else if (/每个?课间/.test(s)) {
+      m = { type: "each-break" };
+      rest = s.replace(/每个?课间/g, "");
+    } else {
+      hit = s.match(/每周([一二三四五1-5])/);
+      if (hit) {
+        var map = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5 };
+        var d = map[hit[1]] || Number(hit[1]);
+        var sm = s.match(/(午间|中午|午休|午餐|大课间|课间|晨间自主管理|早读|放学以后|放学|眼保健操)/);
+        if (sm) {
+          m = { type: "weekday-slot", days: [d], slot: canonicalSlot(sm[1]) };
+          rest = s.replace(hit[0], "").replace(sm[0], "");
+        }
+      }
+    }
+    if (!m) return null;
+    rest = rest.replace(/^[的，,。、\s]+/, "").replace(/^(提醒|请大家|大家|要|记得)+/, "")
+      .replace(/^[的，,。、\s]+/, "").trim();
+    var text = shortenTip(rest || s);
+    if (!text) return null;
+    return { match: m, text: text, description: describeRule(m) };
+  }
+
   /* 一次改写所有时段的返回结构：校验每条按时段名归属、去重、限长。
      items 里每项 { slot, key, text }，便于 UI 逐条展示与单独确定。 */
   function normalizeTipItems(rawItems, slotNames) {
@@ -117,6 +265,13 @@
     describeSlot: describeSlot,
     shortenTip: shortenTip,
     normalizeTipItems: normalizeTipItems,
+    RULE_TYPES: RULE_TYPES,
+    WEEKDAYS: WEEKDAYS,
+    describeRule: describeRule,
+    normalizeRule: normalizeRule,
+    normalizeRules: normalizeRules,
+    ruleMatches: ruleMatches,
+    localParseRule: localParseRule,
     SLOT_META: SLOT_META
   };
 });

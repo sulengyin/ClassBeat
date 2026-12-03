@@ -254,7 +254,11 @@
   /* 时段提示语（含规则共创写入的 tips）只在右侧便利贴出现一次。
      准备窗口里「下一节」优先、紧急通知接管整块主区时，便利贴都让位。 */
   function stickyTip(s, urgent) {
-    if (urgent || s._next) return "";
+    if (urgent) return "";
+    /* 条件规则（如「每次数学课前」）本来就该在准备窗口出现，不让位 */
+    var rule = String(s.ruleTip || "").trim();
+    if (rule) return rule;
+    if (s._next) return "";
     var t = String(s.note || "").trim();
     if (!t && s.kind === "closed") t = "整理好书包，明天见";
     return t;
@@ -682,7 +686,7 @@
     /* 倒计时用滚轮，数字自己动；sig 里不放秒数，否则每秒重播一次入场动画 */
     var sig = [s.kind, s.title, s.focus, isTicker ? "cd" : "", urgent ? 1 : 0,
                urgent ? notice.text : "", s.items.length, s.hints.length,
-               s.note, s.range].join("|");
+               s.note, s.ruleTip, s.range].join("|");
 
     /* 顶栏状态词 */
     var band = urgent ? "紧急通知" : bandText(s);

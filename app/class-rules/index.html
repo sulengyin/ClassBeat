@@ -201,6 +201,22 @@
           </div>
         </div>
         <div class="page-body tip-layout">
+          <!-- 按条件出示：教师写一句话，AI 解析成触发条件，逐条确认后才写入 -->
+          <div class="rule-parse">
+            <div class="rule-parse-head">
+              <strong>按条件出示</strong>
+              <span>写一句话说明「什么时候、出示什么」，AI 会认出触发条件；确认后才生效。</span>
+            </div>
+            <div class="rule-parse-row">
+              <textarea id="rule-input" rows="2" placeholder="例如：每周二中午提醒大家带跳绳"></textarea>
+              <button class="btn primary" id="btn-rule-parse" type="button">AI 解析条件</button>
+            </div>
+            <div class="rule-source" id="rule-source"></div>
+            <div class="rule-draft-list" id="rule-draft-list"></div>
+            <div class="rule-feedback" id="rule-feedback" role="status"></div>
+            <div class="rule-saved-head">已生效的条件</div>
+            <div class="rule-saved-list" id="rule-saved-list"></div>
+          </div>
           <div class="tip-batch-bar">
             <button class="btn primary" id="btn-tip-generate-all" type="button">AI 实时分析 · 生成各时段提示语</button>
             <span class="tip-source" id="tip-source"></span>
