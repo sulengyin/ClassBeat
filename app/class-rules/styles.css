@@ -434,18 +434,22 @@ button{cursor:pointer}
 .confirm-check input{width:2.4vmin;height:2.4vmin;accent-color:var(--green)}
 .confirm-hint{font-size:1.7vmin;color:var(--ink-3);margin:0}
 
-/* ---------- 复制封底 ---------- */
-.copy-layout{align-content:start}
+/* ---------- 第 6 页右侧：提醒栏文字预览与复制 ---------- */
+.tip-cols{
+  display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);
+  gap:2vmin;align-items:start;width:100%;
+}
+.copy-side{
+  background:var(--paper-2);border:.2vmin solid var(--line-soft);border-radius:1vmin;
+  padding:1.6vmin 1.8vmin;display:flex;flex-direction:column;gap:1.2vmin;
+}
+.copy-head{font-size:2.1vmin;font-weight:800;color:var(--ink)}
 .copy-preview{
   background:#FFFDF6;border:var(--bw) solid var(--line);border-radius:1vmin;
-  padding:2vmin;font-size:2.2vmin;line-height:1.7;white-space:pre-wrap;min-height:22vmin;
+  padding:2vmin;font-size:2.2vmin;line-height:1.7;white-space:pre-wrap;min-height:18vmin;
 }
-.copy-actions{display:flex;align-items:center;gap:1.4vmin;margin-top:1.6vmin}
+.copy-actions{display:flex;align-items:center;gap:1.4vmin}
 .copy-feedback{font-size:1.9vmin;font-weight:800;color:var(--green)}
-.guide-list{margin:0;padding-left:3vmin;font-size:2.1vmin;line-height:1.9}
-.guide-list li{margin-bottom:.8vmin}
-.guide-note{margin-top:2vmin;background:rgba(63,182,216,.1);border:var(--bw) dashed var(--teal);border-radius:1.2vmin;padding:1.6vmin}
-.guide-note p{margin:0;font-size:1.85vmin;line-height:1.6;color:var(--ink-2)}
 
 /* ---------- 翻页动态阴影：独立层，不随页面旋转 ----------
    模拟书页被翻起时，在下一页上投下并扫过的影子。

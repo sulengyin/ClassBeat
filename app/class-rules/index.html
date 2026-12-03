@@ -181,7 +181,7 @@
         </div>
       </section>
 
-      <!-- 第 6 页 · 按条件出示提示语（点确定即写入） -->
+      <!-- 第 6 页 · 提醒时间与内容一页完成：左栏填条件与提示语，右栏预览并复制 -->
       <section class="page" data-page="6" data-title="按时段提示">
         <div class="page-head">
           <div class="page-num">06</div>
@@ -190,51 +190,32 @@
           </div>
         </div>
         <div class="page-body tip-layout">
-          <!-- 按条件出示：一句话解析，或按约定批量生成不同频率，逐条确认后才写入 -->
-          <div class="rule-parse">
-            <div class="rule-parse-row">
-              <textarea id="rule-input" rows="2" placeholder="例如：每周二提醒大家带跳绳；每天午间安静休息"></textarea>
-              <button class="btn primary" id="btn-rule-parse" type="button">解析条件</button>
+          <div class="tip-cols">
+            <!-- 提醒时间 + 提醒内容：一句话解析，或按约定批量生成不同频率，逐条确认后才写入 -->
+            <div class="rule-parse">
+              <div class="rule-parse-row">
+                <textarea id="rule-input" rows="2" placeholder="例如：每周二提醒大家带跳绳；每天午间安静休息"></textarea>
+                <button class="btn primary" id="btn-rule-parse" type="button">解析条件</button>
+              </div>
+              <div class="tip-batch-bar">
+                <button class="btn ghost" id="btn-tip-generate-all" type="button">按约定生成不同时段</button>
+                <span class="tip-source" id="tip-source"></span>
+              </div>
+              <div class="rule-source" id="rule-source"></div>
+              <div class="rule-draft-list" id="rule-draft-list"></div>
+              <div class="rule-feedback" id="rule-feedback" role="status"></div>
+              <div class="rule-saved-head">已生效</div>
+              <div class="rule-saved-list" id="rule-saved-list"></div>
             </div>
-            <div class="tip-batch-bar">
-              <button class="btn ghost" id="btn-tip-generate-all" type="button">按约定生成不同时段</button>
-              <span class="tip-source" id="tip-source"></span>
-            </div>
-            <div class="rule-source" id="rule-source"></div>
-            <div class="rule-draft-list" id="rule-draft-list"></div>
-            <div class="rule-feedback" id="rule-feedback" role="status"></div>
-            <div class="rule-saved-head">已生效</div>
-            <div class="rule-saved-list" id="rule-saved-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 第 7 页 · 封底 · 复制到 ClassBeat（兜底通道：不能或不想直接写入时用） -->
-      <section class="page" data-page="7" data-title="复制到 ClassBeat">
-        <div class="page-head">
-          <div class="page-num">07</div>
-          <div class="page-head-text">
-            <h2>复制到 ClassBeat</h2>
-          </div>
-        </div>
-        <div class="page-body layout-2col copy-layout">
-          <div class="col">
-            <div class="copy-head">提醒栏文字预览</div>
-            <div class="copy-preview" id="copy-preview"></div>
-            <div class="copy-actions">
-              <button class="btn primary" id="btn-copy" type="button" disabled>复制文字</button>
-              <span class="copy-feedback" id="copy-feedback"></span>
-            </div>
-          </div>
-          <div class="col">
-            <div class="guide-head">进入 ClassBeat 原有编辑流程</div>
-            <ol class="guide-list">
-              <li>点击本页「复制文字」。</li>
-              <li>回到大屏，点击右上角 <b>⋯</b> → <b>编辑</b>。</li>
-              <li>进入 <b>各时段的提示语</b>。</li>
-              <li>粘贴到对应时段，保存即可。</li>
-            </ol>
-            <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
+            <aside class="copy-side">
+              <div class="copy-head">提醒栏文字预览</div>
+              <div class="copy-preview" id="copy-preview"></div>
+              <div class="copy-actions">
+                <button class="btn primary" id="btn-copy" type="button" disabled>复制文字</button>
+                <span class="copy-feedback" id="copy-feedback"></span>
+              </div>
+              <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
+            </aside>
           </div>
         </div>
       </section>
@@ -260,8 +241,7 @@
   </div>
 </div>
 
-<!-- 主程序数据与存储：时段名从 RHYTHM_DATA 派生，提示语经 Store 读写（同 origin）。
-     本页只读时段列表；写入必须等教师点「确定修改」，且只改选中那一个时段。 -->
+<!-- 主程序数据与存储：提示语经 Store 读写（同 origin），写入只在教师点「确定修改」后发生。 -->
 <script src="../data.js"></script>
 <script src="../store.js"></script>
 <script src="data.js"></script>

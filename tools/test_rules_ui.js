@@ -42,6 +42,16 @@ check(/AI\.generateRuleSet\(tipRules\(\), state\.ai\)/.test(appJs),
 check(!/id="tip-batch-list"|id="tip-feedback"|class="tip-note"/.test(html),
   "固定时段短句区与长说明已移除");
 
+/* 第 6/7 页合并：同一页完成提醒时间与提醒内容，复制改作同页右侧兜底 */
+const page6 = (html.match(/<section class="page" data-page="6"[\s\S]*?<\/section>/) || [""])[0];
+check((html.match(/<section class="page"/g) || []).length === 6, "页面由 7 页合并为 6 页");
+check(html.indexOf('data-page="7"') < 0, "原第 7 页已移除");
+check(page6.indexOf('id="rule-input"') >= 0 && page6.indexOf('id="rule-draft-list"') >= 0,
+  "第 6 页含提醒时间/内容填写");
+check(page6.indexOf('id="copy-preview"') >= 0 && page6.indexOf('id="btn-copy"') >= 0 &&
+  page6.indexOf('id="btn-back-cover"') >= 0, "第 6 页含提醒栏预览、复制与回到封面");
+check(!/class="guide-list"/.test(html), "旧第 7 页的手动指引已删");
+
 /* ---------- 2. 关联页自动跳转 ---------- */
 const selectPlanFn = (appJs.match(/function selectPlan\(id\)[\s\S]*?\n  }/) || [""])[0];
 const applyDraftBind = (appJs.match(/\$\("btn-apply-draft"\)\.addEventListener\([\s\S]*?\n    }\);/) || [""])[0];

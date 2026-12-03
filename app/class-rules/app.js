@@ -605,7 +605,7 @@
     });
   }
 
-  /* ---------- 第 7 页：复制到 ClassBeat（兜底通道，不写 patchTexts） ---------- */
+  /* ---------- 第 6 页右侧：提醒栏文字预览与复制（兜底通道，不写 patchTexts） ---------- */
   function toReminderText(items) {
     var text = (items || []).join("；");
     return text.length > 90 ? text.slice(0, 88) + "…" : text;
