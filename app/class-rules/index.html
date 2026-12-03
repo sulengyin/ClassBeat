@@ -191,13 +191,52 @@
         </div>
       </section>
 
-      <!-- 第 6 页 · 封底 · 复制到 ClassBeat -->
-      <section class="page" data-page="6" data-title="复制到 ClassBeat">
+      <!-- 第 6 页 · AI 改时段提示语（主交付路径：点确定即写入选中时段） -->
+      <section class="page" data-page="6" data-title="AI 改时段提示语">
         <div class="page-head">
           <div class="page-num">06</div>
           <div class="page-head-text">
-            <h2>复制到 ClassBeat</h2>
-            <p>把约定变成提醒栏文字，复制后到原有编辑页粘贴保存。</p>
+            <h2>改时段提示语</h2>
+            <p>选一个时段，让 AI 按刚才的约定改写提示语；确认无误再写入。</p>
+          </div>
+        </div>
+        <div class="page-body tip-layout">
+          <div class="tip-row">
+            <label for="tip-slot">要修改的时段</label>
+            <select id="tip-slot"></select>
+          </div>
+          <div class="tip-row">
+            <div class="tip-label">当前提示语</div>
+            <div class="tip-current" id="tip-current">（这个时段还没有提示语）</div>
+          </div>
+          <div class="tip-row">
+            <div class="tip-label">
+              改写后的提示语（可直接编辑）
+              <span class="tip-source" id="tip-source"></span>
+            </div>
+            <textarea id="tip-draft" rows="3" maxlength="60" placeholder="点「用 AI 改写」生成草稿，也可以自己写"></textarea>
+            <div class="tip-hint">最多 40 字；确定前都可以改。</div>
+          </div>
+          <div class="tip-row tip-actions">
+            <button class="btn primary" id="btn-tip-generate" type="button">用 AI 改写</button>
+            <button class="btn primary" id="btn-tip-confirm" type="button" disabled>确定修改</button>
+            <button class="btn ghost" id="btn-tip-cancel" type="button">取消修改</button>
+          </div>
+          <div class="tip-feedback" id="tip-feedback" role="status"></div>
+          <div class="tip-note">
+            「确定修改」只写入上面选中的那一个时段，其他时段和按星期设置的提示语都不动；
+            「取消修改」不写入任何数据。没配置实时 AI 时会用本地整理，并如实标注来源。
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 7 页 · 封底 · 复制到 ClassBeat（兜底通道：不能或不想直接写入时用） -->
+      <section class="page" data-page="7" data-title="复制到 ClassBeat">
+        <div class="page-head">
+          <div class="page-num">07</div>
+          <div class="page-head-text">
+            <h2>复制到 ClassBeat（兜底）</h2>
+            <p>上一页的「确定修改」会直接写入时段提示语；这一页留给需要手动粘贴的情况。</p>
           </div>
         </div>
         <div class="page-body layout-2col copy-layout">
@@ -214,11 +253,11 @@
             <ol class="guide-list">
               <li>点击本页「复制文字」。</li>
               <li>回到大屏，点击右上角 <b>⋯</b> → <b>编辑</b>。</li>
-              <li>进入 <b>晨间自主管理 · 提醒事项</b>。</li>
-              <li>粘贴到「每天提醒」，保存即可。</li>
+              <li>进入 <b>各时段的提示语</b>。</li>
+              <li>粘贴到对应时段，保存即可。</li>
             </ol>
             <div class="guide-note">
-              <p>本模块<strong>不会</strong>直接改写 ClassBeat 的提醒数据。原有默认文案、文字编辑和本地存储都保持不变。</p>
+              <p>这一页只复制文字，不会写入任何数据；上一页的「确定修改」才会写入选中的时段提示语。</p>
             </div>
             <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
           </div>
@@ -274,7 +313,12 @@
   </div>
 </div>
 
+<!-- 主程序数据与存储：时段名从 RHYTHM_DATA 派生，提示语经 Store 读写（同 origin）。
+     本页只读时段列表；写入必须等教师点「确定修改」，且只改选中那一个时段。 -->
+<script src="../data.js"></script>
+<script src="../store.js"></script>
 <script src="data.js"></script>
+<script src="tips.js"></script>
 <script src="ai.js"></script>
 <script src="app.js"></script>
 </body>

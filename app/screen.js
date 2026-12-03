@@ -14,6 +14,41 @@
   var el = {};
   function $(id) { return document.getElementById(id); }
 
+  /* 全屏状态：以窗口层为准（Rust set_fullscreen），DOM fullscreenElement 是另一套状态，
+     两者在 WebView2 里互不同步——2026-12-03 真机 bug 的根因。null=未知，等 boot 时回读。 */
+  var fullOn = null;
+
+  function tauriInvoke(cmd, args) {
+    var it = root.__TAURI_INTERNALS__;
+    if (!it || typeof it.invoke !== "function") return null;
+    try {
+      var p = it.invoke(cmd, args || {});
+      return (p && typeof p.then === "function") ? p : null;
+    } catch (e) { return null; }
+  }
+
+  /* 按钮文字/无障碍标签跟着窗口真实状态走，照 applyTheme 里主题按钮的范式：
+     只改 .mi-t 的字，别动 innerHTML（按钮里还有 SVG 图标）。 */
+  function paintFull() {
+    if (!el.btnFull) return;
+    var label = fullOn ? "退出全屏" : "全屏";
+    var span = el.btnFull.querySelector ? el.btnFull.querySelector(".mi-t") : null;
+    if (span) span.textContent = label;
+    else el.btnFull.textContent = label;
+    el.btnFull.setAttribute("aria-label", label);
+    el.btnFull.title = label;
+  }
+
+  /* 没有 IPC 时（单文件版 / 浏览器预览）才走 DOM API，且吞掉失败 Promise 的 rejection。 */
+  function domToggleFull() {
+    try {
+      var q;
+      if (document.fullscreenElement) q = document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) q = document.documentElement.requestFullscreen();
+      if (q && typeof q.catch === "function") q.catch(function () { });
+    } catch (e) { }
+  }
+
   var lastSig = "";
   var lastDutySig = "";
   var detailTimer = 0;
@@ -1206,8 +1241,20 @@
     });
 
     el.btnFull.addEventListener("click", function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      /* 单一事实来源：调用窗口级命令切换，回读真实状态后再回写按钮文字。
+         连点两次是"退出→再进"，不再是"进→退"——因为起点状态取自窗口而非 DOM。
+         跳转规则页只卸载 document，不动窗口全屏，因此不会再变小窗。 */
+      var want = !fullOn;
+      var p = tauriInvoke("screen_set_fullscreen", { on: want });
+      if (p) {
+        p.then(function (on) {
+          if (typeof on !== "boolean") throw new Error("全屏状态无效");
+          fullOn = on;
+          paintFull();
+        }).catch(function () { domToggleFull(); });
+        return;
+      }
+      domToggleFull();
     });
 
     el.btnCd.addEventListener("click", function () {
@@ -1724,6 +1771,23 @@
 
     paintControls();
     if (pt) document.body.dataset.theme = pt;
+
+    /* 启动回读全屏真实状态：优先问窗口层（Tauri），拿不到才退回 DOM。
+       监听 fullscreenchange 仅为单文件版兜底——桌面版按钮不走 DOM API，
+       用户手动按 F11 造成的 DOM 全屏与窗口全屏无关，不应覆盖窗口状态。 */
+    var fsQuery = tauriInvoke("screen_fullscreen_state");
+    if (fsQuery) {
+      fsQuery.then(function (on) {
+        if (typeof on === "boolean") { fullOn = on; paintFull(); }
+      }).catch(function () { fullOn = !!document.fullscreenElement; paintFull(); });
+    } else {
+      fullOn = !!document.fullscreenElement;
+      paintFull();
+    }
+    document.addEventListener("fullscreenchange", function () {
+      if (!fsQuery) { fullOn = !!document.fullscreenElement; paintFull(); }
+    });
+
     render();
     setInterval(render, 1000);
     document.addEventListener("visibilitychange", function () {

@@ -40,6 +40,32 @@ pub fn open_screen_window(app: AppHandle) {
     window::show_or_open(&app);
 }
 
+/// 查询大屏窗口当前是否 OS 级全屏。
+///
+/// 页面「全屏」按钮的文字必须取自掌控状态的这一层（窗口），
+/// 不能再读 `document.fullscreenElement`——那是 DOM 的另一套状态，
+/// 与本窗口的 `set_fullscreen` 互不同步（2026-12-03 真机 bug）。
+#[tauri::command]
+pub fn screen_fullscreen_state(app: AppHandle) -> bool {
+    app.get_webview_window("screen")
+        .and_then(|w| w.is_fullscreen().ok())
+        .unwrap_or(true)
+}
+
+/// 切换大屏窗口的 OS 级全屏，返回切换后的真实状态。
+/// 前端据此回写按钮文字，保证"看到的"就是"窗口实际的"。
+#[tauri::command]
+pub fn screen_set_fullscreen(app: AppHandle, on: bool) -> bool {
+    let mut result = on;
+    if let Some(w) = app.get_webview_window("screen") {
+        match w.set_fullscreen(on) {
+            Ok(()) => result = w.is_fullscreen().unwrap_or(on),
+            Err(e) => logging::error(&format!("切换全屏失败：{e}")),
+        }
+    }
+    result
+}
+
 #[tauri::command]
 pub fn open_phone(app: AppHandle) {
     window::open_phone(&app);

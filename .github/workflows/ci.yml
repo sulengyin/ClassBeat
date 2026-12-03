@@ -49,6 +49,14 @@ jobs:
       - name: 页面能起来
         run: node tools/test_dom.js
 
+      # 全屏按钮双轨 bug 防复发：窗口级命令 / 文字回写 / 连点跳转序列
+      - name: 全屏交互回归
+        run: node tools/test_fullscreen.js
+
+      # 时段提示语 AI 改写：时段派生 / 合并语义 / 兜底链路
+      - name: 时段提示语改写回归
+        run: node tools/test_tip_rewrite.js
+
       # 服务端口被别的软件占了会顺延，大屏要自己找过去
       - name: 大屏找服务
         run: node tools/test_remote.js

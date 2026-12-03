@@ -239,6 +239,105 @@
     });
   }
 
+  /* ---------- 时段提示语改写：把共同约定变成一条可上屏的短句 ----------
+     2026-12-03 新增。与 analyze 平行，不动原有五类分析/三方案链路。
+     实时 AI 不可用时一律本地整理，并在 meta 里如实标注来源，绝不冒充"实时 AI"。 */
+  var TIP_MAX = 40;
+  var TIP_SYSTEM_PROMPT = [
+    "你是小学班级提示语助手。请把『班级共同约定』改写成一条适合写在教室大屏上的时段提示语。",
+    "只输出一句话纯文本，不要 JSON、不要 markdown、不要解释、不要引号。",
+    "要求：不超过 40 个汉字；具体可执行、语气友善；禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息。",
+    "内容要贴合给出的时段（如课间强调安全与休息，午餐强调排队与整洁），不要写成空泛口号。"
+  ].join("\n");
+
+  function buildTipRequest(rules, slotName, currentTip, cfg) {
+    var lines = (rules || []).map(function (r, i) {
+      return (i + 1) + ". " + String(r || "").trim();
+    }).filter(function (s) { return s.length > 2; });
+    var user = [
+      "时段：" + String(slotName || ""),
+      "当前提示语：" + String(currentTip || "（无）"),
+      "班级共同约定：",
+      lines.join("\n"),
+      "请输出一条改写后的时段提示语（纯文本，不超过 40 字）："
+    ].join("\n");
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: TIP_SYSTEM_PROMPT },
+            { role: "user", content: user }
+          ],
+          temperature: 0.4
+        })
+      }
+    };
+  }
+
+  function validateTipText(text) {
+    if (typeof text !== "string" || !text.trim()) return { ok: false, errors: ["提示语为空"] };
+    var s = text.trim(), errors = [];
+    if (s.length > TIP_MAX) errors.push("超过 " + TIP_MAX + " 字");
+    if (/[\r\n]/.test(s)) errors.push("含换行");
+    var bad = hasBanned(s);
+    if (bad) errors.push("含禁用词: " + bad);
+    return { ok: errors.length === 0, errors: errors, text: s };
+  }
+
+  /* 本地兜底：直接取共同约定的前两条，不编造、不冒充 AI */
+  function localTipDraft(rules, slotName) {
+    var arr = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    var body = arr.slice(0, 2).join("；") || "按班级共同约定，有序活动，互相体谅。";
+    return body.length > TIP_MAX ? body.slice(0, TIP_MAX - 1) + "…" : body;
+  }
+
+  function rewriteTip(rules, slotName, currentTip, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    function local(reason) {
+      return {
+        text: localTipDraft(rules, slotName),
+        meta: { isDemo: true, source: "本地整理（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildTipRequest(rules, slotName, currentTip, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      if (typeof content !== "string") throw new Error("返回内容不是文本");
+      var v = validateTipText(content);
+      if (!v.ok) throw new Error("输出校验失败: " + v.errors.join(" / "));
+      return { text: v.text, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
   return {
     LS: LS,
     loadConfig: loadConfig,
@@ -251,6 +350,11 @@
     validatePayload: validatePayload,
     parsePayload: parsePayload,
     fallback: fallback,
-    analyze: analyze
+    analyze: analyze,
+    TIP_MAX: TIP_MAX,
+    buildTipRequest: buildTipRequest,
+    validateTipText: validateTipText,
+    localTipDraft: localTipDraft,
+    rewriteTip: rewriteTip
   };
 });

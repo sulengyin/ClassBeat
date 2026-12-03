@@ -129,6 +129,8 @@ pub fn run() {
             commands::app_status,
             commands::restart_server,
             commands::open_screen_window,
+            commands::screen_fullscreen_state,
+            commands::screen_set_fullscreen,
             commands::open_phone,
             commands::open_logs,
             commands::quit_app,

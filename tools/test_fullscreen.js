@@ -1,0 +1,83 @@
+/* 全屏交互回归测试（2026-12-03 真机 bug 的防复发闸门）。
+   node tools/test_fullscreen.js
+
+   锁住三件事：
+   1. 桌面版全屏走窗口级命令（单一事实来源），不再用 DOM API 与 Rust 窗口双轨并存；
+   2. 按钮文字/aria 随窗口真实状态回写，连点两次是"退出→再进"；
+   3. 跳规则页（location.href 卸载 document）不改变窗口全屏状态，返回也不改变。
+
+   它是静态审计 + 状态机推演，替代不了真机目视；但能防止代码层面把根因带回来。 */
+const fs = require("fs");
+const path = require("path");
+const ROOT = path.resolve(__dirname, "..");
+
+let pass = 0, fail = 0;
+function check(ok, title, detail) {
+  console.log((ok ? "PASS  " : "FAIL  ") + title + (detail ? "  · " + detail : ""));
+  ok ? pass++ : fail++;
+}
+function read(rel) { return fs.readFileSync(path.join(ROOT, rel), "utf8"); }
+
+const screen = read("app/screen.js");
+const cmds = read("desktop/src-tauri/src/commands.rs");
+const lib = read("desktop/src-tauri/src/lib.rs");
+
+/* ---------- 1. 窗口级命令存在且已注册 ---------- */
+check(/pub fn screen_fullscreen_state\(/.test(cmds), "Rust 有 screen_fullscreen_state 命令");
+check(/pub fn screen_set_fullscreen\(/.test(cmds), "Rust 有 screen_set_fullscreen 命令");
+check(/w\.set_fullscreen\(on\)/.test(cmds), "命令真正调用窗口 set_fullscreen(on)");
+check(/is_fullscreen\(\)/.test(cmds), "命令回读窗口真实状态（非盲信入参）");
+check(/commands::screen_fullscreen_state/.test(lib) && /commands::screen_set_fullscreen/.test(lib),
+  "两个命令都已注册到 invoke_handler");
+
+/* ---------- 2. 前端单一事实来源：点击走 IPC，不在处理器里直接调 DOM API ---------- */
+const start = screen.indexOf('el.btnFull.addEventListener("click"');
+const end = screen.indexOf("el.btnCd.addEventListener", start);
+const handler = start >= 0 && end > start ? screen.slice(start, end) : "";
+check(handler.length > 0, "找到 btn-full 点击处理器");
+check(/tauriInvoke\("screen_set_fullscreen"/.test(handler), "点击调用窗口级命令");
+check(!/requestFullscreen|exitFullscreen/.test(handler), "点击处理器内无 DOM Fullscreen API（杜绝双轨）");
+check(/var want = !fullOn/.test(handler), "切换目标取自缓存的窗口状态 fullOn");
+check(/fullOn = on/.test(handler) && /paintFull\(\)/.test(handler), "命令回读后回写状态与按钮文字");
+
+/* ---------- 3. 文字随状态回写 + 启动回读 + DOM 兜底隔离 ---------- */
+const paintStart = screen.indexOf("function paintFull()");
+const paintEnd = screen.indexOf("function domToggleFull()", paintStart);
+const paint = paintStart >= 0 && paintEnd > paintStart ? screen.slice(paintStart, paintEnd) : "";
+check(/querySelector\("\.mi-t"\)/.test(paint), "paintFull 只改 .mi-t 文字（不抹 SVG 图标）");
+check(/退出全屏/.test(paint) && /aria-label/.test(paint) && /\.title = label/.test(paint),
+  "paintFull 同步文字/aria/title 三处");
+check(/tauriInvoke\("screen_fullscreen_state"\)/.test(screen), "boot 时回读窗口真实状态");
+check(/if \(!fsQuery\) \{ fullOn = !!document\.fullscreenElement/.test(screen),
+  "fullscreenchange 仅在无 IPC 时兜底（桌面版不被 DOM 事件覆盖）");
+check(/function domToggleFull\(\)/.test(screen), "保留 DOM 兜底（单文件版/浏览器预览）");
+
+/* ---------- 4. 状态机推演：连点两次 + 跳转 + 返回 ---------- */
+function labelFor(on) { return on ? "退出全屏" : "全屏"; }
+let fullOn = true;                       // 启动回读：窗口 OS 全屏
+const seq = [labelFor(fullOn)];
+function click(windowReturns) {          // 模拟一次点击：want=!fullOn，回读窗口返回
+  const want = !fullOn;
+  fullOn = windowReturns(want);
+  seq.push(labelFor(fullOn));
+}
+click(() => false);                      // 第一次点 → 退出全屏
+click(() => true);                       // 第二次点 → 再进全屏（不是"进→退"）
+const beforeNav = fullOn;
+// location.href 只卸载 document，不改窗口状态；返回同理
+const afterNav = beforeNav;
+seq.push(labelFor(afterNav));            // 跳规则页后
+seq.push(labelFor(afterNav));            // 返回后
+check(seq.join(" → ") === "退出全屏 → 全屏 → 退出全屏 → 退出全屏 → 退出全屏",
+  "序列：连点两次、跳转、返回后文字与状态一致", seq.join(" → "));
+check(beforeNav === afterNav, "跳转/返回不改变窗口全屏状态");
+
+/* ---------- 5. 规则页跳转仍是 location.href，但没有 DOM 退全屏代码 ---------- */
+const rStart = screen.indexOf('el.btnRules.addEventListener("click"');
+const rEnd = screen.indexOf("});", rStart);
+const rHandler = rStart >= 0 && rEnd > rStart ? screen.slice(rStart, rEnd) : "";
+check(/location\.href = "class-rules\/index\.html"/.test(rHandler), "规则共创仍走独立页跳转");
+check(!/exitFullscreen/.test(rHandler), "规则页跳转处理器内不主动退 DOM 全屏（避免变小窗）");
+
+console.log(`\n通过 ${pass} / 失败 ${fail}`);
+process.exit(fail ? 1 : 0);

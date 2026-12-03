@@ -23,6 +23,11 @@
     clauses: [],
     draft: [],
     confirmed: false,
+    /* 第 6 页：时段提示语改写（2026-12-03）。写入只发生在教师点「确定修改」时。 */
+    tipSlots: [],
+    tipSlot: "",
+    tipDraft: "",
+    tipMeta: null,
     ai: { endpoint: "", key: "", enabled: false, model: "" }
   };
 
@@ -366,7 +371,104 @@
     $("btn-confirm").disabled = state.confirmed;
   }
 
-  /* ---------- 第 6 页：复制到 ClassBeat（copy 决策，不写 patchTexts） ---------- */
+  /* ---------- 第 6 页：AI 改时段提示语 ----------
+     2026-12-03 规格变更：教师确认后可用 AI 改写并写入选中时段的提示语。
+     边界：只读时段列表；写入经 Store.patchTexts({tips})，只改选中时段，
+     保留其他时段与 days/星期覆盖；「取消修改」绝不写存储。 */
+  var Tips = root.ClassRulesTips;
+  function deriveSlots() { return Tips ? Tips.deriveSlots(root.RHYTHM_DATA) : []; }
+  function tipEntryText(name) { return Tips ? Tips.tipEntryText(root.Store, name) : ""; }
+
+  function tipFeedback(msg, warn) {
+    var f = $("tip-feedback");
+    if (!f) return;
+    f.textContent = msg || "";
+    f.classList.toggle("warn", !!warn);
+  }
+
+  function refreshTipSource() {
+    var tag = $("tip-source");
+    if (!tag) return;
+    var m = state.tipMeta;
+    tag.textContent = m ? (m.source + (m.reason ? " · " + m.reason : "")) : "";
+    tag.classList.toggle("live", !!(m && !m.isDemo));
+  }
+
+  function refreshTipButtons() {
+    var btn = $("btn-tip-confirm");
+    if (!btn) return;
+    var text = $("tip-draft").value.trim();
+    var max = AI && AI.TIP_MAX ? AI.TIP_MAX : 40;
+    btn.disabled = !(state.confirmed && state.tipSlot && text && text.length <= max);
+  }
+
+  function renderTipPage(keepDraft) {
+    var sel = $("tip-slot");
+    if (!sel) return;
+    if (!state.tipSlots.length) state.tipSlots = deriveSlots();
+    if (!sel.options.length) {
+      state.tipSlots.forEach(function (n) {
+        var o = el("option", null, n);
+        o.value = n;
+        sel.appendChild(o);
+      });
+    }
+    if (!state.tipSlot && state.tipSlots.length) state.tipSlot = state.tipSlots[0];
+    sel.value = state.tipSlot || "";
+    $("tip-current").textContent = tipEntryText(state.tipSlot) || "（这个时段还没有提示语）";
+    if (!keepDraft) {
+      $("tip-draft").value = "";
+      state.tipDraft = "";
+      state.tipMeta = null;
+      tipFeedback("", false);
+    }
+    refreshTipSource();
+    refreshTipButtons();
+  }
+
+  function generateTip() {
+    if (!state.confirmed) { tipFeedback("请先在第 5 页勾选并确认定稿。", true); return; }
+    if (!state.tipSlot) { tipFeedback("请先选一个时段。", true); return; }
+    if (!AI || !AI.rewriteTip) { tipFeedback("当前版本不支持 AI 改写。", true); return; }
+    tipFeedback("正在改写…", false);
+    var rules = state.draft.length ? state.draft : (D && D.final ? D.final.items : []);
+    AI.rewriteTip(rules, state.tipSlot, tipEntryText(state.tipSlot), state.ai).then(function (r) {
+      state.tipDraft = r.text;
+      state.tipMeta = r.meta;
+      $("tip-draft").value = r.text;
+      refreshTipSource();
+      refreshTipButtons();
+      tipFeedback(r.meta.isDemo ? "已用本地整理生成草稿，请核对后确定。" : "已用实时 AI 生成草稿，请核对后确定。", !!r.meta.isDemo);
+    });
+  }
+
+  function applyTip() {
+    var text = $("tip-draft").value.trim();
+    var slot = state.tipSlot;
+    if (!slot || !text || !state.confirmed) return;
+    if (!root.Store) { tipFeedback("读不到本地存储，请用下一页的复制通道。", true); return; }
+    if (AI && AI.validateTipText) {
+      var v = AI.validateTipText(text);
+      if (!v.ok) { tipFeedback("提示语不合规：" + v.errors.join(" / "), true); return; }
+    }
+    var tips = Tips.mergeTipTexts((root.Store.texts() || {}).tips, slot, text);
+    root.Store.patchTexts({ tips: tips });
+    state.tipMeta = null;
+    refreshTipSource();
+    renderTipPage(true);
+    tipFeedback("已写入「" + slot + "」的提示语，回到大屏即可看到。", false);
+  }
+
+  function cancelTip() {
+    $("tip-draft").value = "";
+    state.tipDraft = "";
+    state.tipMeta = null;
+    refreshTipSource();
+    refreshTipButtons();
+    tipFeedback("已取消，没有写入任何数据。", false);
+  }
+
+  /* ---------- 第 7 页：复制到 ClassBeat（兜底通道，不写 patchTexts） ---------- */
   function toReminderText(items) {
     var text = (items || []).join("；");
     return text.length > 90 ? text.slice(0, 88) + "…" : text;
@@ -431,7 +533,7 @@
     $("btn-apply-draft").addEventListener("click", function () { syncDraft(); });
 
     $("confirm-check").addEventListener("change", function () {
-      if (!this.checked) { state.confirmed = false; renderFinal(); renderCopy(); }
+      if (!this.checked) { state.confirmed = false; renderFinal(); renderCopy(); refreshTipButtons(); }
     });
     $("btn-confirm").addEventListener("click", function () {
       if (!$("confirm-check").checked) {
@@ -439,10 +541,24 @@
         return;
       }
       state.confirmed = true;
-      $("confirm-hint").textContent = "已定稿，现在可以复制文字。";
+      $("confirm-hint").textContent = "已定稿：下一页可用 AI 改写时段提示语，也可继续复制文字。";
       renderFinal();
       renderCopy();
+      refreshTipButtons();
     });
+
+    $("tip-slot").addEventListener("change", function () {
+      state.tipSlot = this.value;
+      $("tip-current").textContent = tipEntryText(state.tipSlot) || "（这个时段还没有提示语）";
+      cancelTip();
+    });
+    $("tip-draft").addEventListener("input", function () {
+      state.tipDraft = this.value;
+      refreshTipButtons();
+    });
+    $("btn-tip-generate").addEventListener("click", generateTip);
+    $("btn-tip-confirm").addEventListener("click", applyTip);
+    $("btn-tip-cancel").addEventListener("click", cancelTip);
 
     $("btn-copy").addEventListener("click", function () {
       var text = $("copy-preview").textContent;
@@ -500,6 +616,7 @@
     renderEditPage();
     renderFinal();
     renderCopy();
+    renderTipPage();
     syncAiUI();
     bind();
     pages[0].classList.add("active");

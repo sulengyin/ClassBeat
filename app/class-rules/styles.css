@@ -508,6 +508,39 @@ button{cursor:pointer}
 }
 .page-dot.on{background:var(--yellow);transform:scale(1.3)}
 
+/* ---------- 第 6 页：AI 改时段提示语 ---------- */
+.tip-layout{display:flex;flex-direction:column;gap:2vmin;max-width:92%}
+.tip-row{display:flex;flex-direction:column;gap:1vmin}
+.tip-row>label,.tip-label{font-size:1.9vmin;color:var(--ink-2);font-weight:700}
+.tip-row select,.tip-row textarea{
+  width:100%;background:var(--cream);color:var(--ink);
+  border:var(--bw) solid var(--line-soft);border-radius:.8vmin;
+  padding:1.2vmin 1.4vmin;font-size:2.3vmin;line-height:1.5;
+  box-shadow:inset 0 .2vmin .6vmin rgba(58,42,30,.06);
+}
+.tip-row textarea{resize:none;min-height:9vmin}
+.tip-row select:focus,.tip-row textarea:focus{outline:none;border-color:var(--orange)}
+.tip-current{
+  min-height:5vmin;padding:1.2vmin 1.4vmin;background:var(--paper-2);
+  border-left:.6vmin solid var(--yellow);border-radius:.4vmin;
+  font-size:2.1vmin;color:var(--ink);line-height:1.5;
+}
+.tip-source{
+  display:inline-block;margin-left:1vmin;padding:.15vmin .8vmin;
+  border-radius:1vmin;font-size:1.5vmin;font-weight:700;
+  background:rgba(58,42,30,.1);color:var(--ink-2);
+}
+.tip-source.live{background:var(--yellow);color:var(--ink)}
+.tip-hint{font-size:1.5vmin;color:var(--ink-3)}
+.tip-actions{flex-direction:row;flex-wrap:wrap;gap:1.4vmin;margin-top:.6vmin}
+.tip-actions .btn{min-width:16vmin}
+.tip-feedback{min-height:2.6vmin;font-size:1.9vmin;font-weight:700;color:var(--green)}
+.tip-feedback.warn{color:var(--orange)}
+.tip-note{
+  font-size:1.6vmin;color:var(--ink-2);line-height:1.6;
+  border-top:.2vmin dashed var(--line-soft);padding-top:1.4vmin;
+}
+
 /* ---------- 滚动条 ---------- */
 .page-body::-webkit-scrollbar,.opinion-list::-webkit-scrollbar{width:1vmin}
 .page-body::-webkit-scrollbar-thumb,.opinion-list::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:1vmin}
