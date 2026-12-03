@@ -36,11 +36,26 @@
 - **时段规范表达**：`tips.js` 新增 `SLOT_META`（10 个时段的稳定 key + 侧重提示），`describeSlot()` / `shortenTip()` / `normalizeTipItems()`。存储 key 仍是中文时段名（兼容旧数据），英文 key 仅供代码定位，不写进 Store。
 - **AI 批量改写**：`ai.js` 新增 `rewriteAllTips()`，一次请求为每个时段各生成一条 ≤24 字短句，不同时段侧重不同；密钥只在 Authorization 头，请求体不含密钥；未配置 / 无 fetch / 网络失败 / 超时 / 禁用词全部本地兜底并如实标注来源。
 - **第 6 页 UI**：改为列表式——每个时段一张小卡（key 徽标 + 时段名 + 侧重 + 当前句 + 可编辑草稿 + 逐条确定 / 取消），不再让用户逐页下拉选择。
-- **短句边界（回应第 4 点）**：提示语不是独立便利贴或公告，而是经 `screen.js:applyTexts()` 写进 `b.tip`，再由 `rhythm.js` 转成时段卡片的 `note`，显示在主视觉下方一行（`afterText`），倒计时时上移到 `#stageTip` 单独一行。它是「贴在对应时段卡片上的一行说明」，与「下一节」、倒计时、提醒事项共存；长段会挤掉这些信息，故强制 ≤24 字、只取第一句。
+- **短句边界（回应第 4 点，后被规格变更 3 取代）**：提示语原先经 `screen.js:applyTexts()` 写进 `b.tip`，再由 `rhythm.js` 转成时段卡片的 `note`，显示在主视觉下方一行（`afterText`），倒计时时上移到 `#stageTip` 单独一行。此位置设计已被下面的「规格变更记录 3」替代。
 
 **版本认知澄清**：线上 v0.5.25 不含时段页，用户大屏看到的「只有三个时段」来自旧认知（指 `edit.js` 的 STAGES 三栏目）；当前 main 的 `deriveSlots()` 实际返回 10 个时段，已由 `tools/test_tip_rewrite.js` 固化。本轮改动尚未发版。
 
 回归：`tools/test_rules_ui.js` 36/36 全绿，已登记进 CI。
+
+---
+
+## 规格变更记录 3（2026-12-03，用户第三轮：时段提示语改独立便利贴）
+
+**用户原话要点**：「我建议这个板块做成独立便利贴，位置可以放在大屏右边无信息处。」
+
+据此实现（推翻「规格变更记录 2」第 4 点的位置设计，数据链路不变）：
+
+- **位置**：大屏主界面是单栏（`app/index.html:111` 的 `grid-template-columns:minmax(0,1fr)`，为修值日条撑宽不能改成多栏），右侧约 1/3 是无信息纸面。提示语改为 body 直系 `position:fixed` 浮层 `#stageSticky`，`right:3.2vmin; top:21vmin; z-index:55`，复用 `.reminder-line` 的黄纸贴纸视觉（胶带 + 不规则圆角 + 深棕描边 + 轻微倾斜）。不动 `main` 的网格，不挤占「下一节」与倒计时。
+- **单一事实来源**：提示语仍经 `screen.js:applyTexts()` → `b.tip` → `rhythm.js` 的 `card.note`，由 `screen.js:renderSticky()` 同步到便利贴。`afterText()` 不再返回 `s.note`，`#stageTip` 元素与渲染分支移除，避免同一句在大屏上出现两次。
+- **让位规则**：准备窗口（`s._next`）里「下一节」优先、紧急通知接管主区、今天算不出来时，便利贴隐藏；其余时段有提示语才贴出。仍强制 ≤24 字、可编辑、教师确认后才写入 `Store.patchTexts({tips})`。
+- **自检更新**：`tools/test_dom.js` 把原 `#stageTip` 断言改为 `#stageStickyText` / `.show`，并新增「紧急通知时便利贴让位」断言；当前 437/437 全绿。
+
+**未变**：AI 连接设置、BYOK 直连、匿名边界、兜底标注、写入权限（教师确认后只改选中时段）全部保持原样。大屏本身仍默认离线，联网只发生在教师显式开启规则页的实时 AI 之后。
 
 ---
 
