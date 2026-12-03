@@ -312,4 +312,4 @@
 
 **修复**：`app/vendor/flower-valley/mount.js` 在自动化浏览器（`navigator.webdriver === true`）下直接跳过挂载。e2e 验的是业务交互，背景效果仍由 `classroom.yml` 在真机 Windows 上覆盖；真实用户页面完全不受影响。
 
-**验证方法**：推送后观察同一 PR 的新 CI run——若 e2e 回到约 5 分钟且全绿，则根因判断成立；若仍 25 分钟超时，回到证据链重新定位，禁止直接改超时数字掩盖问题。
+**验证结果**：run `47057702371`（HEAD `ebd0f60`）的 e2e **4.6 分钟 success**，与花谷引入前基线 `db327940` 的 5.2 分钟基本一致；对比修复前稳定 25.5 分钟 cancelled，根因判断成立。
