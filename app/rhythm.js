@@ -169,6 +169,12 @@
     s = String(s == null ? "" : s).trim();
     return SLOT_ALIAS[s] || s;
   }
+  function slotHit(ctx, want) {
+    if (!want) return true;
+    /* 时段名可能被运行时改成「午间休息」，用前缀匹配兼容；
+       类型名（noon/break）也认，便于老师写规范名。 */
+    return ctx.type === want || canonSlot(ctx.name).indexOf(want) === 0;
+  }
   function matchTipRule(rule, ctx) {
     if (!rule || !rule.match || ctx == null) return false;
     var m = rule.match;
@@ -178,14 +184,20 @@
     if (m.type === "before-subject") {
       return !!(ctx.nextSubject && ctx.nextSubject === m.subject);
     }
+    if (m.type === "daily") {
+      return slotHit(ctx, canonSlot(m.slot));
+    }
+    if (m.type === "weekday") {
+      var wdOk = (m.days || []).indexOf(Number(ctx.weekday)) >= 0;
+      return wdOk && slotHit(ctx, canonSlot(m.slot));
+    }
     if (m.type === "weekday-slot") {
       var days = m.days || [];
       var dayOk = !days.length || days.indexOf(Number(ctx.weekday)) >= 0;
-      /* 时段名可能被运行时改成「午间休息」，用前缀匹配兼容；
-         类型名（noon/break）也认，便于老师写规范名。 */
-      var want = canonSlot(m.slot);
-      var slotOk = ctx.type === want || canonSlot(ctx.name).indexOf(want) === 0;
-      return dayOk && slotOk;
+      return dayOk && slotHit(ctx, canonSlot(m.slot));
+    }
+    if (m.type === "task") {
+      return !!ctx.isCleanDay && /大扫除|打扫/.test(String(m.task || ""));
     }
     return false;
   }
@@ -194,7 +206,11 @@
     if (!Array.isArray(rules) || !rules.length) return "";
     var next = (card._next && card._next.subject) ||
       (card._ctx && card._ctx.next && card._ctx.next.subject) || "";
-    var ctx = { type: b.type, name: b.name || "", weekday: day.weekday, nextSubject: next };
+    /* 大扫除日：午间预设为 clean（午间规则 weekRule 的「2:clean」）。
+       task 类型规则据此命中，不需要老师额外维护一张「特殊日」表。 */
+    var isCleanDay = !!(day.noon && day.noon.preset === "clean");
+    var ctx = { type: b.type, name: b.name || "", weekday: day.weekday,
+                nextSubject: next, isCleanDay: isCleanDay };
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       if (!r || r.enabled === false) continue;

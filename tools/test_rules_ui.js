@@ -35,6 +35,12 @@ const appJs = read("app/class-rules/app.js");
   });
 check(/\$\("btn-rule-parse"\)\.addEventListener\("click", parseRules\)/.test(appJs),
   "「AI 解析条件」按钮已绑定 parseRules");
+check(/\$\("btn-tip-generate-all"\)\.addEventListener\("click", generateAllTips\)/.test(appJs),
+  "「按约定生成不同时段」按钮已绑定 generateAllTips");
+check(/AI\.generateRuleSet\(tipRules\(\), state\.ai\)/.test(appJs),
+  "批量按钮走 generateRuleSet（按频率生成，不是固定时段短句）");
+check(!/id="tip-batch-list"|id="tip-feedback"|class="tip-note"/.test(html),
+  "固定时段短句区与长说明已移除");
 
 /* ---------- 2. 关联页自动跳转 ---------- */
 const selectPlanFn = (appJs.match(/function selectPlan\(id\)[\s\S]*?\n  }/) || [""])[0];

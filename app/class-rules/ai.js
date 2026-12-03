@@ -474,9 +474,10 @@
   var RULE_SYSTEM = [
     "你是小学班级提示语的触发条件解析器。教师会写一句自然语言，说明想在什么时候出示什么提示。",
     "请解析成结构化 JSON，只输出 JSON，不要 markdown、不要解释：",
-    '{"items":[{"description":"用中文复述触发时机","match":{"type":"each-break|before-subject|weekday-slot","subject":"科目名（仅 before-subject）","days":[1-5]（仅 weekday-slot，1=周一）,"slot":"时段名（仅 weekday-slot）"},"text":"一条不超过24字的提示语"}]}',
-    "type 只能取三种之一：each-break（每个课间）、before-subject（每次某科课前）、weekday-slot（每周几的某时段）。",
-    "before-subject 必须填 subject；weekday-slot 必须填 days 和 slot；each-break 不需要其他字段。",
+    '{"items":[{"description":"用中文复述触发时机","match":{"type":"各类型","subject":"科目名（仅 before-subject）","days":[1-5]（weekday/weekday-slot，1=周一）,"slot":"时段名（daily 可选 / weekday 可选 / weekday-slot 必填）","task":"大扫除（仅 task）"},"text":"一条不超过24字的提示语"}]}',
+    "type 只能取：each-break（每个课间）、daily（每天）、weekday（每周几整天）、weekday-slot（每周几的某时段）、before-subject（每次某科课前）、task（大扫除日）。",
+    "「每周二出示提醒」这种只说星期、没说时段的，用 weekday；「每周二中午」用 weekday-slot。",
+    "before-subject 必须填 subject；weekday 和 weekday-slot 必须填 days；weekday-slot 还必须填 slot；task 固定填 task=大扫除；each-break 不需要其他字段。",
     "时段名用这些规范写法：晨间自主管理、课间、大课间、眼保健操、午餐、午间、课后服务 · 第一时段、课后服务 · 第二时段、放学以后、休息日。",
     "提示语要具体可执行、语气友善，不超过 24 个汉字；禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息。",
     "拿不准条件时宁可少输出，不要猜一个条件。教师写的是多个时机就输出多条。"
@@ -550,6 +551,110 @@
     });
   }
 
+  /* ---------- 按定稿约定批量生成「不同频率」的条件草稿 ----------
+     岗位小任务有每天 / 每周几 / 每个课间 / 大扫除日等不同频率，
+     提示语也不该只会按固定时段写。这里让 AI 从定稿约定里提炼出
+     一组覆盖多种频率的触发条件；没配实时 AI 时本地给出多样示例。 */
+  var RULESET_SYSTEM = [
+    "你是小学班级规则共创助手。老师和学生已定好一份课间约定。",
+    "请把约定转写成一组「什么时候出示什么」的提示规则，覆盖不同频率，不要都挤在同一时段。",
+    "只输出 JSON，不要 markdown、不要解释：",
+    '{"items":[{"description":"用中文复述触发时机","match":{"type":"各类型","subject":"科目（仅 before-subject）","days":[1-5]（weekday/weekday-slot，1=周一）,"slot":"时段名（weekday-slot 必填）","task":"大扫除（仅 task）"},"text":"不超过24字的提示语"}]}',
+    "type 取：each-break（每个课间）、daily（每天）、weekday（每周几整天）、weekday-slot（每周几某时段）、before-subject（每次某科课前）、task（大扫除日）。",
+    "一组里尽量出现多种 type，体现课间、每天、每周、特定日子的不同频率。",
+    "每条 text 必须来自约定内容，不发明新规定；不出现姓名；语气友善、可执行、不超过24字；禁止羞辱惩罚标签化。",
+    "拿不准就少输出，不要猜约定里没有的条件。"
+  ].join("\n");
+
+  function buildRuleSetRequest(rules, cfg) {
+    var lines = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: RULESET_SYSTEM },
+            { role: "user", content: "班级约定：\n" + lines.join("\n") }
+          ],
+          temperature: 0.4
+        })
+      }
+    };
+  }
+
+  /* 本地兜底：按不同频率各给一条，短句取自约定，不冒充实时 AI */
+  function localRuleSet(rules) {
+    var arr = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    var common = arr[0] || "按班级共同约定，有序活动，互相体谅";
+    function short(i) {
+      var s = arr.length ? arr[i % arr.length] : common;
+      s = s.split(/[。！？；;\n]/)[0].trim() || common;
+      return s.length > 24 ? s.slice(0, 23) + "…" : s;
+    }
+    var seeds = [
+      { description: "每个课间", match: { type: "each-break" } },
+      { description: "每天", match: { type: "daily" } },
+      { description: "每周一", match: { type: "weekday", days: [1] } },
+      { description: "每周二午间", match: { type: "weekday-slot", days: [2], slot: "午间" } },
+      { description: "每次数学课前", match: { type: "before-subject", subject: "数学" } },
+      { description: "大扫除日", match: { type: "task", task: "大扫除" } }
+    ];
+    return seeds.map(function (s, i) {
+      return { description: s.description, match: s.match, text: short(i) };
+    });
+  }
+
+  function generateRuleSet(rules, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var T = root.ClassRulesTips;
+    function local(reason) {
+      var items = localRuleSet(rules);
+      if (T && T.normalizeRules) items = T.normalizeRules(items);
+      return {
+        items: items,
+        meta: { isDemo: true, source: "本地整理（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!(rules || []).length) return Promise.resolve(local("empty-rules"));
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildRuleSetRequest(rules, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload || !Array.isArray(payload.items)) throw new Error("返回内容不是合法 items 列表");
+      var items = T && T.normalizeRules ? T.normalizeRules(payload.items) : payload.items;
+      if (!Array.isArray(items) || !items.length) throw new Error("没有一条合规的触发条件");
+      return { items: items, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
   return {
     LS: LS,
     loadConfig: loadConfig,
@@ -575,6 +680,10 @@
     rewriteAllTips: rewriteAllTips,
     RULE_SYSTEM: RULE_SYSTEM,
     buildRuleRequest: buildRuleRequest,
-    parseTipRules: parseTipRules
+    parseTipRules: parseTipRules,
+    RULESET_SYSTEM: RULESET_SYSTEM,
+    buildRuleSetRequest: buildRuleSetRequest,
+    localRuleSet: localRuleSet,
+    generateRuleSet: generateRuleSet
   };
 });

@@ -71,6 +71,33 @@ const p3 = Tips.localParseRule("每个课间不追跑");
 check(!!p3 && p3.match.type === "each-break", "本地认出「每个课间」");
 check(Tips.localParseRule("今天天气不错") === null, "认不出条件时不编造");
 
+/* ---------- 2b. 新频率类型（参考岗位打扫频率）与「每周二」修复 ---------- */
+const daily = Tips.normalizeRule({ match: { type: "daily" }, text: "每天整理好书包" });
+check(!!daily && daily.match.type === "daily", "每天条件合法");
+check(Tips.describeRule(daily.match) === "每天", "每天有中文描述");
+const dailySlot = Tips.normalizeRule({ match: { type: "daily", slot: "午间" }, text: "午间安静" });
+check(!!dailySlot && dailySlot.match.slot === "午间", "每天可带时段");
+
+const weekdayOnly = Tips.normalizeRule({ match: { type: "weekday", days: [2] }, text: "带跳绳" });
+check(!!weekdayOnly && weekdayOnly.match.days[0] === 2, "每周几整天条件合法");
+check(Tips.describeRule(weekdayOnly.match).indexOf("周二") >= 0, "每周几有中文描述");
+
+const clean = Tips.normalizeRule({ match: { type: "task", task: "大扫除" }, text: "先打扫座位" });
+check(!!clean && clean.match.task === "大扫除", "大扫除日条件合法");
+check(Tips.normalizeRule({ match: { type: "weekday" }, text: "x" }) === null,
+  "每周几缺星期 → 拒绝");
+
+/* 用户报错的那句：只说星期、没说时段，现在必须认得出 */
+const tueOnly = Tips.localParseRule("每周二出示提醒");
+check(!!tueOnly && tueOnly.match.type === "weekday" && tueOnly.match.days[0] === 2,
+  "本地认出「每周二出示提醒」→ 每周几整天（不再提示手动选）", JSON.stringify(tueOnly && tueOnly.match));
+const everyDay = Tips.localParseRule("每天午间安静休息");
+check(!!everyDay && everyDay.match.type === "daily" && everyDay.match.slot === "午间",
+  "本地认出「每天午间」→ 每天+时段", JSON.stringify(everyDay && everyDay.match));
+const cleanDay = Tips.localParseRule("大扫除日先打扫自己的座位");
+check(!!cleanDay && cleanDay.match.type === "task", "本地认出「大扫除日」→ 特定日",
+  JSON.stringify(cleanDay && cleanDay.match));
+
 /* ---------- 3. AI 解析接口与兜底 ---------- */
 const realFetch = global.fetch;
 function withFetch(fn, cfg) {
@@ -94,7 +121,7 @@ withFetch(function () {
 }).then(function (r) {
   check(r.meta.isDemo && r.meta.reason === "error", "网络错误 → 本地解析兜底");
   return AI.parseTipRules("每周二中午带跳绳", { enabled: false, key: "", endpoint: "" });
-}).then(function (r) {
+}).then(async function (r) {
   check(r.meta.isDemo && r.meta.reason === "not-configured" && r.items.length === 1,
     "未配置实时 AI → 本地解析且不联网");
   global.fetch = realFetch;
@@ -128,6 +155,28 @@ withFetch(function () {
   } });
   check(!noonOtherDay.ruleTip, " Friday 不命中周四规则");
 
+  /* 新频率类型在卡片生成处的真实命中 */
+  const everyDayHit = at("2026-11-05", "10:20", { texts: {
+    tipRules: [{ id: "d", match: { type: "daily" }, text: "每天数一数人数", enabled: true }]
+  } });
+  check(everyDayHit.ruleTip === "每天数一数人数", "每天：任意时段都命中", everyDayHit.note);
+  const tueWholeDay = at("2026-11-05", "10:20", { texts: {
+    tipRules: [{ id: "w", match: { type: "weekday", days: [4] }, text: "周四带跳绳", enabled: true }]
+  } });
+  check(tueWholeDay.ruleTip === "周四带跳绳", "每周几整天：当天任意时段命中", tueWholeDay.note);
+  const tueWholeDayMiss = at("2026-11-06", "10:20", { texts: {
+    tipRules: [{ id: "w", match: { type: "weekday", days: [4] }, text: "周四带跳绳", enabled: true }]
+  } });
+  check(!tueWholeDayMiss.ruleTip, "每周几整天：不是那天不命中");
+  /* 大扫除日：2026-11-05 是周四，noon.weekRule 的 2=clean，故不是大扫除日；
+     另取周二验证命中（用带 clean 预设的 day 直接构造） */
+  const tueDay = RT.day("2026-11-03");
+  const cleanHit = R.stateAt(tueDay, 12 * 60 + 30, { texts: {
+    tipRules: [{ id: "t", match: { type: "task", task: "大扫除" }, text: "先打扫座位", enabled: true }]
+  } });
+  check(cleanHit.ruleTip === "先打扫座位", "大扫除日（周二）：午间命中",
+    "preset=" + (tueDay.noon && tueDay.noon.preset));
+
   /* ---------- 5. 历史缺陷回归：课间自定义提示语不再被覆盖 ---------- */
   const day = RT.day("2026-11-05");
   const bk = day.timeline.filter(function (b) { return b.type === "break"; })[1];
@@ -138,6 +187,46 @@ withFetch(function () {
   const fallbackBreak = R.stateAt(day, 10 * 60 + 20, { texts: {} });
   check(fallbackBreak.note.indexOf("现在就摆好") >= 0,
     "没写自定义时仍走原来的准备用品文案（默认文案被更具体的提示覆盖）", fallbackBreak.note);
+
+  /* ---------- 6. 按约定批量生成不同频率（本地兜底 + AI 成功/失败） ---------- */
+  const agreements = ["走廊慢慢走，不追跑", "排队取餐保持安静", "午间安静休息", "按老师安排准备用品"];
+  const genLocal = await AI.generateRuleSet(agreements, { enabled: false, key: "", endpoint: "" });
+  check(genLocal.meta.isDemo && genLocal.meta.reason === "not-configured",
+    "批量生成：未配置 → 本地整理不联网");
+  const kinds = {};
+  genLocal.items.forEach(function (it) { kinds[it.match.type] = true; });
+  check(genLocal.items.length >= 4 && Object.keys(kinds).length >= 4,
+    "批量生成：本地兜底覆盖多种频率（不是只有三个时段）",
+    Object.keys(kinds).join("/"));
+  check(genLocal.items.every(function (it) { return it.text.length <= 24; }),
+    "批量生成：每条短句 ≤24 字");
+
+  const genReq = AI.buildRuleSetRequest(agreements, { key: "k", endpoint: "https://x.test" });
+  const genBody = JSON.parse(genReq.options.body);
+  check(genBody.messages[0].content.indexOf("不同频率") >= 0 &&
+    genBody.messages[1].content.indexOf("走廊慢慢走") >= 0,
+    "批量生成请求：system 要求不同频率、user 带定稿约定");
+
+  global.window.fetch = function () {
+    return Promise.resolve({ ok: true, json: function () { return Promise.resolve({
+      choices: [{ message: { content: JSON.stringify({ items: [
+        { description: "每周三", match: { type: "weekday", days: [3] }, text: "周三带跳绳" },
+        { description: "每天", match: { type: "daily" }, text: "排队安静" }
+      ] }) } }]
+    }); } });
+  };
+  const genLive = await AI.generateRuleSet(agreements,
+    { enabled: true, key: "k", endpoint: "https://x.test", model: "" });
+  check(!genLive.meta.isDemo && genLive.items.length === 2 &&
+    genLive.items[0].match.type === "weekday" && genLive.items[1].match.type === "daily",
+    "批量生成：实时 AI 返回多种频率并标注实时");
+
+  global.window.fetch = function () { return Promise.reject(new Error("network down")); };
+  const genErr = await AI.generateRuleSet(agreements,
+    { enabled: true, key: "k", endpoint: "https://x.test", model: "" });
+  check(genErr.meta.isDemo && genErr.meta.reason === "error" && genErr.items.length >= 4,
+    "批量生成：网络错误 → 本地多频率兜底");
+  global.fetch = realFetch;
 
   console.log("\n通过 " + pass + " / 失败 " + fail);
   process.exitCode = fail ? 1 : 0;

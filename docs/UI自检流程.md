@@ -173,6 +173,9 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 | H-70 | AI 输出伪装原话 / 三方案换措辞 | 三类标注；`tools/test_class_rules.js` 25/25 |
 | H-71 | 提示语改成右侧便利贴后，同一句在屏上出现两次 | 便利贴是提示语唯一落点：`afterText()` 不再返回 `s.note`，`#stageTip` 已移除；准备窗口 / 紧急通知 / 今天算不出来时便利贴隐藏；`tools/test_dom.js` 437/437 覆盖 |
 | H-72 | 写给「课间」的提示语被默认文案覆盖，永不显示 | `rhythm.js` 的 break 分支原先无条件重写 `card.note`；改为有自定义提示语则保留，只在没有时才走默认/准备文案；`tools/test_tip_rules.js` 回归覆盖 |
+| H-73 | 「每周二出示提醒」提示认不出，接 AI 也没用 | 根因是模型只支持 weekday-slot（要求 days+slot 同时有）；新增 `weekday`（每周几整天）类型，本地与 AI 路径都放行；`test_tip_rules.js` 覆盖「每周二出示提醒」→ weekday |
+| H-74 | 批量生成「各时段」被当成只有三种频率 | 新增 `generateRuleSet` 按定稿约定产出 each-break/daily/weekday/weekday-slot/before-subject/task 六种示例；按钮走此接口，本地兜底覆盖 ≥4 种；`test_tip_rules.js` 46/46 |
+| H-75 | 第 6 页长说明 + 旧固定时段区与条件流程并存造成困惑 | 删 `tip-batch-list`/`tip-feedback`/`tip-note` 与相关死函数，副标题解释句压缩，`confirm-hint` 由 JS 文案同步精简；`test_rules_ui.js` 46/46 断言旧区已移除 |
 | M-25 | 提醒栏单行放不下最终规则 | 实测长度，提供精简版 |
 | M-27 | 卷角初版是纯色三角 | SVG 卷角 + 渐变高光 + 翻页阴影 |
 
