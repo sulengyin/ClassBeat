@@ -87,6 +87,9 @@ APP_FILES = [
     "demo.js",
     "config.js", "qr.js", "phoneui.js", "setup.js", "templates.js",
     "vendor/qrcode.min.js",
+    # 班级规则共创实验室（app 内功能视图，独立页面，随 app 分发）
+    "class-rules/index.html", "class-rules/styles.css",
+    "class-rules/data.js", "class-rules/ai.js", "class-rules/app.js",
 ]
 SERVER_FILES = [
     "rhythm_server.py", "run.py", "phone.html", "update_manifest.py", "updater.py",
