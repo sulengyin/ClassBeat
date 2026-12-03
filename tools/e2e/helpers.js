@@ -2,15 +2,33 @@
 
 const { expect } = require("@playwright/test");
 
-const SCREEN_PATH = "/app/index.html?hub=127.0.0.1:8765&nosync=1";
+// 大屏页要连的 hub：端口跟 playwright.config.js 的 webServer 一致。
+// 默认 8765；本机被占时用 CB_PORT=8766 覆盖，别再把这个数改死在这里。
+const PORT = process.env.CB_PORT || "8765";
+const SCREEN_PATH = `/app/index.html?hub=127.0.0.1:${PORT}&nosync=1`;
 
 /** 把服务端攒下的旧消息全部撤回，免得上一轮的通知串到这一轮。 */
 async function clearHub(request) {
+  await clearConfig(request);
   for (let i = 0; i < 20; i += 1) {
     const res = await request.post("/api/retract");
     const body = await res.json();
     if (!body.cleared) return;
   }
+}
+
+/**
+ * 清掉服务端那份班级配置。
+ * 0.5.9 起配置存服务端（换浏览器 / 手机打开都是同一份），而每个用例都是
+ * 全新的浏览器上下文：不重置的话，上一个用例配好的班级会被下一个用例
+ * 拉回来——「什么都没有」的用例开局就有班，断言全乱。
+ * 只把内容清空，不动 rev 计数：那只是给客户端对版本号用的。
+ */
+async function clearConfig(request) {
+  const res = await request.get("/api/config/live");
+  const cur = await res.json();
+  if (!cur || !cur.config) return;
+  await request.post("/api/config/live", { data: { config: {}, baseRev: cur.rev } });
 }
 
 /**
@@ -28,6 +46,12 @@ async function openScreen(page, at) {
     errors.push("console: " + text);
   });
   if (at) await page.clock.install({ time: new Date(at) });
+  // 0.3.13 的首次引导只弹一次（记 cb-guide-v1）。e2e 每个用例都是全新
+  // 上下文，不预置的话引导层会挡住后面所有点击；引导本身有 test_dom 盯着，
+  // 这里假定「老师已经看过一遍」。
+  await page.addInitScript(() => {
+    try { localStorage.setItem("cb-guide-v1", "1"); } catch (e) { /* 隐私模式就算了 */ }
+  });
   await page.goto(SCREEN_PATH);
   // 用 Playwright 自己的轮询，不用页内 waitForFunction：
   // 时钟被 fake 之后，页内的定时器/Raf 都不走了，页内轮询会一直等下去。
@@ -66,4 +90,4 @@ async function hubNow(request) {
   return body.now;
 }
 
-module.exports = { SCREEN_PATH, clearHub, openScreen, openTools, overflow, hubNow };
+module.exports = { SCREEN_PATH, clearHub, clearConfig, openScreen, openTools, overflow, hubNow };

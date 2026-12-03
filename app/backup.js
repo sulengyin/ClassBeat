@@ -1,7 +1,7 @@
 /* 配置自动备份：老师不用点任何按钮。
  *
- * 教室的实际用法是「打开大屏.bat」→ 浏览器开 127.0.0.1:8765/screen，
- * 所以主力路径是：页面每十秒比一次配置签名，变了就把整份导出 JSON
+ * 教室的实际用法是双击桌面 ClassBeat 图标 → 壳子把窗口指到
+ * 127.0.0.1:<端口>/screen，所以主力路径是：页面每十秒比一次配置签名，变了就把整份导出 JSON
  * POST 给本机服务，服务按天落 backups/config/rhythm-日期.json，留最近 14 天。
  *
  * file:// 打开时写不进磁盘，退化成浏览器里一格副本（rhythm.autobak.v1），
@@ -106,24 +106,72 @@
         if (document.visibilityState === "hidden") tick();
       });
     } catch (e) { /* 没有 document：测试环境，忽略 */ }
-    if (mode === "http") hintIfEmpty();
+    if (mode === "http" && !skipRestore()) bootRestore();
   }
 
-  /* 换来源（file:// → 8765）后 localStorage 是空的：本机有备份就提示一句，
-     不给老师弹模态框，也不挡屏。 */
-  function hintIfEmpty() {
+  /* 本地班名（当前 origin 里生效的配置；空壳/样例包也有班名） */
+  function currentKlass() {
+    try {
+      var full = root.Store.exportAll();
+      var meta = (full && full.config && full.config.meta) || {};
+      return meta.klass || meta.school || "";
+    } catch (e) { return ""; }
+  }
+
+  /* 开机自动恢复（2026-11-19 真机反馈：换浏览器/端口漂移后配置"没了"）。
+     localStorage 按 origin 隔离：导入数据时的浏览器或端口与开机自启
+     打开的不一致时，新 origin 里是样例空壳，老师看到的就是"数据没了"。
+     其实配置一直躺在服务端 backups/config/ 里（每 10 秒同步落盘）——
+     这里把"提示手动恢复"升级为"自动恢复"：
+       本机有快照 且 快照班名 ≠ 当前 origin 的班名
+         → 说明这个 origin 不是老师配过的那份 → 静默恢复最新快照 → 刷新。
+       班名一致（就是这个 origin 自己的配置）→ 一个字都不动。
+     恢复后 backup 循环会把配置写进新 origin，以后再漂移也照样能回来。
+     ?nosync=1（测试把浏览器时钟钉死时）豁免：e2e 的页面都是全新
+     origin，服务端快照是上一轮测试留下的别的班名——不豁免的话，
+     开机 2 秒后页面会被静默恢复 + 刷新，打断正在跑的用例。 */
+  function skipRestore() {
+    try { return new URLSearchParams(root.location.search).get("nosync") === "1"; }
+    catch (e) { return false; }
+  }
+
+  function bootRestore() {
     root.setTimeout(function () {
-      if (snapshotText()) return;                 // 当前有配置，不用提示
       list(function (items) {
-        if (!items || !items.length) return;
-        var box = document.getElementById("tip");
-        var txt = document.getElementById("tipText");
-        if (!box || !txt) return;
-        txt.textContent = "这台电脑上有 " + items[0].day + " 的班级配置备份，"
-          + "点右下角「⋯」→ 编辑 → 带走这些修改 → 本机自动备份，可以恢复。";
-        box.hidden = false;
+        if (!items || !items.length) return;          // 服务端没有备份：首次安装，正常
+        var day = items[0].day;
+        try {
+          root.fetch("/api/config/backup/" + encodeURIComponent(day),
+                     { cache: "no-store" })
+            .then(function (r) { return r && r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (!d) return showRestoreHint(items);
+              var klass = ((d.config || {}).meta || {}).klass
+                          || ((d.config || {}).meta || {}).school || "";
+              if (!klass) return showRestoreHint(items);
+              if (klass === currentKlass()) return;   // 同一份配置，别画蛇添足
+              apply(d, function (r) {
+                if (r && r.ok) {
+                  try { root.location.reload(); } catch (e) { /* 测试环境 */ }
+                } else {
+                  showRestoreHint(items);
+                }
+              });
+            })
+            .catch(function () { /* 连不上服务：当没有备份 */ });
+        } catch (e) { /* 老浏览器：退化为提示 */ }
       });
     }, FIRST + 2000);
+  }
+
+  /* 自动恢复不可用时的原提示（手动恢复入口在「⋯」菜单） */
+  function showRestoreHint(items) {
+    var box = document.getElementById("tip");
+    var txt = document.getElementById("tipText");
+    if (!box || !txt) return;
+    txt.textContent = "这台电脑上有 " + items[0].day + " 的备份，"
+      + "「⋯ → 编辑 → 带走这些修改」里可以恢复。";
+    box.hidden = false;
   }
 
   /* ---- 面板用的接口 ---- */

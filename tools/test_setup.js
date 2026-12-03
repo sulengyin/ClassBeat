@@ -32,6 +32,7 @@ function load(f) {
   new Function(fs.readFileSync(path.join(ROOT, f), "utf8"))();
 }
 load("app/templates.js");
+load("app/subjects.js");
 load("app/setup.js");
 load("app/store.js");
 
@@ -318,12 +319,29 @@ const mR01 = mergedCsv.roles.roles.filter(r => r.id === "r01")[0];
 const mNew = mergedCsv.roles.roles.filter(r => r.name === "图书角管理员")[0];
 check(mergedCsv.updated === 1 && mergedCsv.added === 1, "合并：更新一个、新增一个",
   mergedCsv.updated + " / " + mergedCsv.added);
-check(mR01.duty === "提醒静齐排队" && mR01.people.length === 2
-      && mR01.freq.kind === "event" && mR01.order === 90,
-  "命中现有岗位：只改职责，人员/频率/顺序原样保留");
+check(mR01.duty === "提醒静齐排队" && mR01.freq.kind === "event" && mR01.order === 90,
+  "命中现有岗位：改职责，显示时间与顺序沿用原来那份");
 check(mNew && mNew.freq.kind === "unset" && mNew.people.length === 1
       && mNew.people[0] === "周予宁" && mNew.assign === "fixed" && mNew.grp === null,
   "新增岗位：freq=unset，人员只写核对通过的", mNew && JSON.stringify(mNew));
+/* 2026-11-25 反馈③：岗位名称、数量、人，三样都得听老师上传的那张表。
+   旧行为是「命中现有岗位只改名称和职责、其余原样保留」，于是包里的来源班
+   岗位和别班学生名字会一直留在屏上。 */
+const pOwn = S3._parseImport("岗位,职责,负责人\n路队长,提醒静齐排队,李青禾", ROSTER, roleSet);
+const mOwn = S3._mergeRoleImport(roleSet, pOwn.rows);
+const ownR01 = mOwn.roles.roles.filter(r => r.id === "r01")[0];
+check(ownR01.people.join("/") === "李青禾",
+  "命中现有岗位时，人员以上传的表为准（不再留着来源班的人名）", ownR01.people.join("/"));
+check(mOwn.roles.roles.length === 1 && mOwn.removed === roleSet.roles.length - 1,
+  "表里没有的岗位不再留在本班：岗位名称和数量都听表",
+  mOwn.roles.roles.length + " 个 / 移除 " + mOwn.removed);
+
+/* 一行都没选（或全并过）时不能把清单清空——「没改动」不等于「全删了」 */
+const nonePicked = S3._mergeRoleImport(roleSet, []);
+check(nonePicked.roles.roles.length === roleSet.roles.length && nonePicked.removed === 0,
+  "一行都没选时原样退回，不会把岗位清空",
+  nonePicked.roles.roles.length + " / " + roleSet.roles.length);
+
 check(JSON.stringify(roleSet) === beforeRoleSet, "合并不会就地改掉原岗位对象");
 check(S3._addedRoleCount(mergedCsv.roles, roleSet) === 1, "新增岗位计数正确");
 
@@ -342,22 +360,60 @@ check(!/"pending"|"confidence"|"raw"|"selected"|"targetId"|"state"/.test(mergedJ
   "识别元数据只留草稿，不写进岗位对象");
 check(!/"source"\s*:\s*"import"/.test(mergedJson), "岗位对象不带导入来源标记");
 
-/* ---------- B4b：名册修正（只作用于核对，不写回班级数据） ---------- */
+/* ---------- B4b：名单（姓名是唯一键；比较看人，不看顺序） ----------
+   2026-11-23 第二轮真机反馈后重写。原来这里钉的是「同名允许、4 人都留下」，
+   后来定了规则：姓名是全链路（分组、岗位人员、调课、大屏）的唯一键，
+   两条同名会让后半段分不清谁是谁，所以重复即合并——用例跟着改。 */
 const rosterBase = S3._rosterNames().slice();
 const r1 = S3._saveRoster("孙星野\n孔子墨\n李青禾\n李青禾");
-check(r1.ok && r1.n === 4, "修正名单写进本机配置", JSON.stringify(r1));
-check(S3._rosterNames().join("|") === "孙星野|孔子墨|李青禾|李青禾",
+check(r1.ok && r1.n === 3, "同名只留一个人", JSON.stringify(r1));
+check(r1.merged && r1.merged.join("|") === "李青禾",
+  "合并掉的名字要报出来，不能悄悄少一个人", JSON.stringify(r1));
+check(S3._rosterNames().join("|") === "孙星野|孔子墨|李青禾",
   "核对用的是修正后的名单", S3._rosterNames().join("|"));
 check(STORE.config().students[2].id === "s04"
       && STORE.config().students[2].name === "李青禾", "原名单里的 id 保留下来");
+
 const r2 = S3._saveRoster("1. 孙星野\n\n   \n2、孔子墨");
 check(r2.ok && r2.n === 2 && S3._rosterNames().join("|") === "孙星野|孔子墨",
   "行首编号剥掉、空行忽略", S3._rosterNames().join("|"));
 const r3 = S3._saveRoster("  \n");
-check(!r3.ok && r3.why.indexOf("一个姓名") >= 0, "空名单被拒绝", r3.why);
+check(!r3.ok && r3.why.indexOf("一个姓名") >= 0, "全空输入被拒绝", r3.why);
 check(S3._rosterNames().join("|") === "孙星野|孔子墨", "拒绝时不改动原名单");
+
+/* 顺序不同 ≠ 名单变了。少了这条，老师把名单按座位顺序重排一次，
+   系统就会当成「删了全班再重加一遍」，组员映射、岗位人员全跟着抖。 */
+const orderOnly = S3._rosterDiff([{ name: "孔子墨" }, { name: "孙星野" }]);
+check(orderOnly.changed === false && orderOnly.orderOnly === true,
+  "同一批人换个顺序算「没变」", JSON.stringify(orderOnly));
+const oneIn = S3._rosterDiff([{ name: "孙星野" }, { name: "孔子墨" }, { name: "周予安" }]);
+check(oneIn.changed && oneIn.added.join("|") === "周予安" && !oneIn.removed.length,
+  "只加一个人时，added 只报这一个", JSON.stringify(oneIn));
+const oneOut = S3._rosterDiff([{ name: "孙星野" }]);
+check(oneOut.changed && oneOut.removed.join("|") === "孔子墨",
+  "删一个人时，removed 只报这一个", JSON.stringify(oneOut));
+
+/* 「名单是空的」得能存住：否则全选删除再保存，班级数据里那 48 人又回来了 */
+S3._applyRosterList([]);
+check(Array.isArray(STORE.config().students) && !STORE.config().students.length,
+  "空名单照存空数组，不折成「没有名单」", JSON.stringify(STORE.config().students));
+check(S3._rosterNames().length === 0, "空名单时换人没有候选（不回落到班级数据）",
+  S3._rosterNames().join("|"));
+
+/* 导入一批名字时先对比再决定：表里盖住了现有全部人 → 直接并入；
+   有漏（表里没有、名单里有的）→ 可能是补人，也可能是换一整班，让老师定。 */
+const planAdd = S3._rosterImportPlan(["甲", "乙"], [{ name: "甲" }]);
+check(planAdd.direct && planAdd.extra.join("|") === "乙" && !planAdd.missing.length,
+  "表里只多不少 → 直接并进去，不打扰老师", JSON.stringify(planAdd));
+const planSwap = S3._rosterImportPlan(["甲"], [{ name: "甲" }, { name: "乙" }]);
+check(!planSwap.direct && planSwap.missing.join("|") === "乙",
+  "表里少了人 → 不直接并入，把差异摆出来", JSON.stringify(planSwap));
+const planOrder = S3._rosterImportPlan(["乙", "甲"], [{ name: "甲" }, { name: "乙" }]);
+check(planOrder.direct && !planOrder.extra.length && !planOrder.missing.length,
+  "同一批人换个顺序导入 → 没有新增也没有缺失", JSON.stringify(planOrder));
+
 STORE.patchConfig({ students: null });
-check(S3._rosterNames().join("|") === rosterBase.join("|"), "恢复班级名单");
+check(S3._rosterNames().join("|") === rosterBase.join("|"), "删掉本机名单才回落到班级名单");
 
 /* ---------- 作息表 / 班级课表识别 ---------- */
 const timeRows = S3._parseTimeRows(
@@ -434,6 +490,31 @@ check(g.entries.filter(e => e.weekday === 3 && e.periodNo === 4)[0].subject === 
   "「五年级选修」不当成老师名");
 check(S3._gridFromRows(S3._gridCellRows("第 1 节\t英语\t语文")).bad.indexOf("周一") >= 0,
   "缺表头时拒绝");
+
+/* 格子里的科目与老师怎么分（真机反馈 2026-11-23：上传课表后改课务带不出老师）。
+   以前只按空白切、且认定第一段是科目，「语文王老师」这种富文本粘连会
+   整串变成假科目；「王老师 语文」又把老师当科目。 */
+const sp = S3._splitSubjectTeacher;
+check(sp("语文 王老师").subject === "语文" && sp("语文 王老师").teacher === "王老师",
+  "空格分隔：科目和老师各归各位", JSON.stringify(sp("语文 王老师")));
+check(sp("语文王老师").subject === "语文" && sp("语文王老师").teacher === "王老师",
+  "富文本粘在一起也能拆（靠科目词典认前缀）", JSON.stringify(sp("语文王老师")));
+check(sp("王老师 语文").subject === "语文" && sp("王老师 语文").teacher === "王老师",
+  "老师写在前面也不认错", JSON.stringify(sp("王老师 语文")));
+check(sp("语文\n王老师").subject === "语文" && sp("语文\n王老师").teacher === "王老师",
+  "单元格内换行（Excel 里 Alt+Enter）同样拆得开");
+check(sp("心理/班队 孙丽（双周）/李强").subject === "心理/班队"
+      && sp("心理/班队 孙丽（双周）/李强").teacher === "孙丽（双周）/李强",
+  "斜杠既是科目分隔也是两位老师，原样保留",
+  JSON.stringify(sp("心理/班队 孙丽（双周）/李强")));
+check(sp("五年级选修").subject === "五年级选修" && sp("五年级选修").teacher === "",
+  "认不出的整格当科目，不硬塞老师");
+check(sp("语 文").subject === "语文",
+  "被空格拆开的同一个科目名能合回去", JSON.stringify(sp("语 文")));
+check(sp("劳综短课 张明").subject === "劳综短课" && sp("劳综短课 张明").teacher === "张明",
+  "别名科目（劳综短课 = 劳动）也认得出，老师不会跑进科目里",
+  JSON.stringify(sp("劳综短课 张明")));
+
 
 const multiRole = S3._gridFromRows(S3._gridCellRows(
   "周一\t周二\t周三\n" +
@@ -586,6 +667,47 @@ async function readFail(buf, name) {
     "这个 .xlsx 里没有工作表", "xlsx 里缺工作表时提示");
   check((await readFail(makeZip([{ name: "docProps/app.xml", body: "<a/>" }]), "a.docx")) ===
     "这个 .docx 里没有正文", "docx 里缺正文时提示");
+
+  /* 2026-11-25 真机反馈：上传班级信息表后，班主任没填上、名单里却多了个老师。
+     根因是「学校：…」「班级：…」「班主任：…」这些行看着都像人名。
+     现在字段行整行跳过、值单独回填；「XX老师」也不再当成学生。 */
+  const infoSheet = [
+    "学校：春江中心小学",
+    "班级：五（1）班",
+    "班主任：张老师",
+    "序号\t姓名\t性别",
+    "1\t周予宁\t女",
+    "2\t吕雨桐\t女"
+  ].join("\n");
+  const mInfo = S3._metaFromText(infoSheet);
+  check(mInfo.school === "春江中心小学" && mInfo.klass === "五（1）班" && mInfo.head === "张老师",
+    "字段行能认出学校 / 班级 / 班主任", JSON.stringify(mInfo));
+  const nInfo = S3._extractNames(infoSheet);
+  check(nInfo.join("、") === "周予宁、吕雨桐",
+    "字段行和表头都不进学生名单", nInfo.join("、"));
+  check(S3._extractNames("张老师\n李老师\n王小明").join("、") === "王小明",
+    "「XX老师」不算学生，真名照留");
+
+  /* 2026-11-25 反馈：完成页写「已填 36 格 / 35 格」。
+     根因不是数据坏，而是同一格允许单周 / 双周两条（周五第 7 节心理/班队），
+     按条目数数就成了 36。完成页改按格子去重，36 条应算 35 格。 */
+  const oddEven = [
+    { weekday: 1, periodNo: 1, subject: "语文" },
+    { weekday: 5, periodNo: 7, subject: "心理/班队", weekRule: "odd" },
+    { weekday: 5, periodNo: 7, subject: "心理/班队", weekRule: "even" }
+  ];
+  check(S3._countFilledCells(oddEven, 7) === 2,
+    "单双周同格只算一格", String(S3._countFilledCells(oddEven, 7)));
+  const fullWeek = [];
+  for (let w = 1; w <= 5; w++) for (let n = 1; n <= 7; n++) fullWeek.push({ weekday: w, periodNo: n, subject: "课" });
+  fullWeek.push({ weekday: 5, periodNo: 7, subject: "心理/班队", weekRule: "even" });
+  check(S3._countFilledCells(fullWeek, 7) === 35,
+    "满格 35 条 + 1 条单双周仍显示 35 格", String(S3._countFilledCells(fullWeek, 7)));
+  check(S3._countFilledCells([
+    { weekday: 6, periodNo: 1, subject: "周六课" },
+    { weekday: 1, periodNo: 9, subject: "第九节" },
+    { weekday: 2, periodNo: 2, subject: "" }
+  ], 7) === 0, "网格外和空科目不算进已填格");
 
   console.log("\n" + pass + "/" + (pass + fail) + " 通过");
   process.exit(fail ? 1 : 0);

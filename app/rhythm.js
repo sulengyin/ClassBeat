@@ -137,15 +137,55 @@
   function reminderFor(opts, day) {
     var R = opts && opts.texts && opts.texts.reminders;
     if (!R) return "";
+    /* 老师选了「每周几」就只在那几天显示（0.3.14）；没选（缺 days）
+       等于每天。旧的按星期单独填的条目照旧生效。 */
+    var days = R.days;
+    if (days && days.length && days.indexOf(day.weekday) < 0) return "";
     var v = R[String(day.weekday)];
     if (v == null || String(v).trim() === "") v = R["default"];
     return (v == null ? "" : String(v)).trim();
   }
 
-  function countdownFor(kind, remainMin, mode) {
+  /* 晨间贴纸的文字只有一个来源：提示语编辑里「晨间自主管理」那一格
+     （真机反馈 2026-11-20：老师和旧贴纸看成同一个东西，就让它真的是）。
+     条目形状和 reminders 一致：字符串 = 每天这句；对象 = {default, days?,
+     [星期几]: 覆盖}。旧配置没写过这一格时，回退 reminders（老机器不变）。
+     旧配置块名可能还是「早读」，两个键都认。 */
+  function tipEntryText(e, weekday) {
+    if (e == null) return null;
+    if (typeof e === "string") return e.trim() ? e.trim() : "";
+    var days = e.days;
+    if (days && days.length && days.indexOf(weekday) < 0) return "";
+    var v = e[String(weekday)];
+    if (v == null || String(v).trim() === "") v = e["default"];
+    return (v == null ? "" : String(v)).trim();
+  }
+
+  function morningReminder(opts, day) {
+    var tips = opts && opts.texts && opts.texts.tips;
+    if (tips) {
+      var e = tips["晨间自主管理"] != null ? tips["晨间自主管理"] : tips["早读"];
+      if (e != null) {
+        var v = tipEntryText(e, day.weekday);
+        if (v != null) return v;
+      }
+    }
+    return reminderFor(opts, day);
+  }
+
+  /* picks：老师逐段勾选（prefs.cdPicks，null = 跟随推荐/旧的三档模式）。
+     勾选优先级高于 mode：勾了就显示、去勾就隐藏；勾选一个推荐里没有的段
+     （如上课）时给它 untilEnd/10 分钟的默认窗口，别让数字一闪而过。 */
+  function countdownFor(kind, remainMin, mode, picks) {
     var conf = CD[kind] || { mode: "off" };
-    if (mode === "off") return { visible: false };
-    if (mode === "all") conf = { mode: conf.mode === "off" ? "untilEnd" : conf.mode, showFrom: Infinity };
+    var has = picks && Object.prototype.hasOwnProperty.call(picks, kind);
+    if (has) {
+      if (!picks[kind]) return { visible: false };
+      if (conf.mode === "off") conf = { mode: "untilEnd", showFrom: 10 };
+    } else {
+      if (mode === "off") return { visible: false };
+      if (mode === "all") conf = { mode: conf.mode === "off" ? "untilEnd" : conf.mode, showFrom: Infinity };
+    }
     if (conf.mode === "off") return { visible: false };
     var visible = remainMin <= (conf.showFrom || 0) && remainMin > -0.5;
     return {
@@ -177,6 +217,7 @@
   function coreStateAt(day, minutes, opts) {
     opts = opts || {};
     var mode = opts.countdownMode || "auto";
+    var picks = opts.cdPicks || null;
 
     if (!day || day.inSchool === false) {
       return {
@@ -197,7 +238,7 @@
         /* 到校到第一节课打铃前整段都是晨间自主管理：
            作息第一块（晨间）之前的时间也并进来，不再单独有「到校前」。
            大字和第二行仍取 stage.before 的两个字段，空着就回退「晨间自主管理」。 */
-        var remEarly = reminderFor(opts, day);
+        var remEarly = morningReminder(opts, day);
         var noteEarly = stageText(opts, "before", "note", "");
         var bigEarly = stageText(opts, "before", "title", "");
         /* 这一段从「到校」算起；没有到校时刻就按第一块前 40 分钟兜底。
@@ -218,9 +259,33 @@
           lines: remEarly
             ? [{ kind: "reminder", label: "提醒事项", items: [remEarly] }]
             : [],
-          countdown: countdownFor("reading", first - minutes, mode),
+          countdown: countdownFor("reading", first - minutes, mode, picks),
           clock: m2t(minutes),
           _ctx: { type: "reading", remain: first - minutes, dur: Math.max(first - earlyStart, 1) }
+        };
+      }
+      if (minutes < last) {
+        /* 两块之间的空档：作息没排到的时间，中午也可能是空档
+           （午间与第一节之间）。不能显示「放学了」——那会把全班吓到，
+           按课间对待，指向下一块（真机 2026-11-20）。 */
+        var nb = null;
+        for (var k = 0; k < t.length; k += 1) {
+          if (t2m(t[k].start) > minutes) { nb = t[k]; break; }
+        }
+        var gapRemain = nb ? t2m(nb.start) - minutes : 0;
+        return {
+          kind: "break",
+          title: (opts.texts && opts.texts.breakTitle) || "课间",
+          sub: nb && nb.type === "class" ? "下一节 " + (nb.subject || "")
+                 : (nb ? "下一节 " + (blockName(nb) || "") : ""),
+          note: "喝水、如厕，回来准备下节课",
+          meta: [], items: [],
+          countdown: countdownFor("break", gapRemain, mode, picks),
+          clock: m2t(minutes),
+          _next: nb ? prepNext(nb) : null,
+          _ctx: { type: "break", remain: gapRemain,
+                  dur: Math.max(gapRemain, 1),
+                  next: nb ? { type: nb.type, name: nb.name, subject: nb.subject } : null }
         };
       }
       return {
@@ -237,15 +302,16 @@
     var remain = t2m(b.end) - minutes;
     var lead = prepLeadOf(opts);
     var card = { kind: b.type, title: blockName(b), sub: "", note: b.tip || "",
-                 meta: [], items: b.items || [], countdown: countdownFor(b.type, remain, mode),
+                 meta: [], items: b.items || [], countdown: countdownFor(b.type, remain, mode, picks),
                  clock: m2t(minutes), range: b.start + "–" + b.end,
                  _ctx: { type: b.type, remain: remain, dur: t2m(b.end) - t2m(b.start),
                          start: b.start, end: b.end, index: i,
-                         next: t[i + 1] ? { type: t[i + 1].type, name: t[i + 1].name } : null } };
+                         next: t[i + 1] ? { type: t[i + 1].type, name: t[i + 1].name,
+                                            subject: t[i + 1].subject } : null } };
 
     if (b.type === "reading") {
       var firstClass = t.filter(function (x) { return x.type === "class"; })[0];
-      var rem = reminderFor(opts, day);
+      var rem = morningReminder(opts, day);
       /* 晨间大字用设置里「晨间自主管理 · 大字」那个框；
          没填或只有空白就回退块名（默认就是「晨间自主管理」）。
          学习建议仍不上屏，旧数据原样留在存储里。 */
@@ -318,10 +384,12 @@
   }
 
   /* 倒计时后面接的是什么，文案要说对：
-     "还有 3 分钟" 后面可能是上课，也可能是课间（午间之后就是课间）。 */
+     "还有 3 分钟" 后面可能是上课，也可能是课间（午间之后就是课间）。
+     正课要带课名（真机 2026-11-20：午间收尾只剩「0:48 后上课」，
+     老师不知道下一节是什么课），别的块有名字就带名字。 */
   function nextLabelOf(n) {
     if (!n) return "";
-    if (n.type === "class") return "后上课";
+    if (n.type === "class") return n.subject ? "后上" + n.subject + "课" : "后上课";
     if (n.type === "break") return "后课间";
     if (n.type === "meal") return "后午餐";
     if (n.type === "after") return "后课后服务";
@@ -352,13 +420,28 @@
     }
 
     var remain = ctx.remain || 0;
+    var picks = (opts && opts.cdPicks) || null;
+    var hasPick = !!(picks && Object.prototype.hasOwnProperty.call(picks, kind));
     var closing = isEyeExercise(card) ? 0 : (CLOSING[kind] || 0);
 
-    /* 三档全局开关：关掉就一律不切；全开就从进入这一段就开始倒计时 */
-    if (mode === "off") closing = 0;
+    /* 三档全局开关：关掉就一律不切；全开就从进入这一段就开始倒计时。
+       有逐段勾选时三档让位（勾选优先级更高，见 countdownFor）。 */
+    if (mode === "off" && !hasPick) closing = 0;
     if (mode === "all" && closing) closing = ctx.dur;
 
-    if (closing && remain <= closing) {
+    /* 老师逐段勾选（0.3.14 弹窗）：勾了就按 CD 窗口出倒计时，去勾就
+       连收尾倒计时一起静音。此前 card.countdown 算完没有消费方，
+       弹窗一直是「落盘不生效」——真机反馈 2026-11-20 才发现。 */
+    if (hasPick) {
+      if (card.countdown && card.countdown.visible) {
+        card.focus = "countdown";
+        card.timer = mmss(remain);
+        card.nextLabel = nextLabelOf(ctx.next);
+        /* 收尾只用琥珀，不用红——红留给老师手动发的紧急通知 */
+        if (card.tone === "green") card.tone = "amber";
+        card.hints = [];
+      }
+    } else if (closing && remain <= closing) {
       card.focus = "countdown";
       card.timer = mmss(remain);
       card.nextLabel = nextLabelOf(ctx.next);
@@ -419,7 +502,7 @@
       if (d.grp) {
         if (!byKey[d.grp]) {
           byKey[d.grp] = { key: d.grp, name: d.grp, tasks: [], people: [], order: d.order,
-                           assign: d.assign, unknown: false };
+                           assign: d.assign, unknown: false, pending: [] };
           merged.push(byKey[d.grp]);
         }
         var g = byKey[d.grp];
@@ -427,26 +510,50 @@
         (d.people || []).forEach(function (p) {
           if (g.people.indexOf(p) < 0) g.people.push(p);
         });
-        if (d.status !== "ok") g.unknown = true;
+        /* 以前这里是一票否决：组里任一岗位没排人，整组就显示「待定」。
+           于是老师给扫地指定了人，屏上照样只有一个「待定」——他选的
+           那个人一个都看不见。改成先记下「哪几项还没排」，
+           整组一个人都没有时才算未知（见下面的收口）。 */
+        if (d.status !== "ok" && g.pending.indexOf(d.name) < 0) g.pending.push(d.name);
         g.order = Math.min(g.order, d.order);
         g.assign = d.assign === "self-organize" ? "self-organize" : g.assign;
         return;
       }
-      if (d.freqKind === "each") {
+      if (d.freqKind === "each" || d.freqKind === "present") {
+        /* 时段常驻（present）是老师特意在三个时段里勾的岗位，必须看得见：
+           用普通卡片样式（有边框、有底），不再和「每节课」(each) 一样当灰字。
+           （2026-11-26 真机反馈：勾了常驻却像没出现） */
         each.push({ key: d.roleId, name: d.name, tasks: [], people: d.people || [],
-                    order: d.order, assign: d.assign, unknown: d.status !== "ok", quiet: true });
+                    order: d.order, assign: d.assign, unknown: d.status !== "ok",
+                    quiet: d.freqKind === "each",
+                    pending: [] });
         return;
       }
       merged.push({ key: d.roleId, name: d.name, tasks: [], people: d.people || [],
-                    order: d.order, assign: d.assign, unknown: d.status !== "ok" });
+                    order: d.order, assign: d.assign, unknown: d.status !== "ok", pending: [] });
     });
 
-    /* 日常岗位永远给临时任务让位，不抢同一行 */
-    var items = merged.length ? merged : each;
+    /* 有人的组就不是未知：pending 只用来在详情里提示还差哪几项 */
+    merged.forEach(function (g) {
+      g.unknown = !g.people.length;
+    });
+
+    /* 2026-11-27 修复：以前是 `merged.length ? merged : each`，只要本段有
+       任意日常岗位，常驻（present）就被整段丢弃——老师专门勾了「时段常驻」
+       却看不见，和 0.5.13 修的「常驻像没出现」是同一个坑的残留（那次只修了
+       降权样式，没修共显）。现在把常驻从 each 里拆出来单独并进去：
+         · 日常 merged + 常驻 present 一起显示；
+         · 「每节课」each 仍然只在没有常驻/日常时兜底（它才是让位对象）；
+         · quiet 只在只剩降权的 each 时为真。 */
+    var steady = each.filter(function (x) { return x.quiet === false; });
+    var filler = each.filter(function (x) { return x.quiet === true; });
+    var items = merged.concat(steady);
+    if (!items.length) items = filler;
     items.sort(function (a, b) { return a.order - b.order; });
 
-    var overflow = Math.max(0, items.length - 3);
-    return { items: items.slice(0, 3), overflow: overflow, quiet: !merged.length };
+    /* 0.3.23 起不截断：全部渲染，屏面写不下时整行从右往左循环滚动
+       （编辑面板按时段多选后岗位可能不止 3 个）。overflow 保留 0 兼容旧签名。 */
+    return { items: items, overflow: 0, quiet: !merged.length && !steady.length };
   }
 
   var api = { t2m: t2m, m2t: m2t, mmss: mmss, human: human,

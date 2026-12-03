@@ -223,38 +223,138 @@
         return;
       }
 
-      out.push(b);
+      var copy = {};
+      for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) copy[k] = b[k];
+      out.push(copy);
     });
+
+    /* noonBand 会把 meal/noon 块的起止重写掉；老师配置里三个分界点若
+       与块表错位（比如午间结束被拖到第一节课结束之后），重写出的午间
+       就会盖住正课——屏面 12:52 还在「午间休息、剩 48 分」就是这种
+       （真机 2026-11-20）。输出后按开始时间排序，把前块的结束夹到
+       后块的开始：宁可截短午间，也不能让正课被遮住。
+       拷贝再改，别污染老师的原配置对象。 */
+    out.sort(function (a, b) { return t2m(a.start) - t2m(b.start); });
+    for (var i = 0; i < out.length - 1; i += 1) {
+      /* 倒挂块（开始晚于结束）本身是非法脏数据，编辑面板/导入都会拦；
+         这里跳过它，别拿它的边界去截合法块。 */
+      if (t2m(out[i].end) <= t2m(out[i].start)) continue;
+      if (t2m(out[i + 1].end) <= t2m(out[i + 1].start)) continue;
+      var curEnd = t2m(out[i].end);
+      var nextStart = t2m(out[i + 1].start);
+      if (curEnd > nextStart) {
+        out[i] = Object.assign({}, out[i], { end: m2t(nextStart) });
+      }
+    }
 
     return out;
   }
 
   // ---------- 岗位 ----------
 
-  function resolvePeople(role, group, groupReason, weekday) {
-    if (role.groups) {
-      var chosen = group || (role.cycle || {}).current;
-      if (!chosen) return [null, groupReason || "cycle-group-unconfirmed"];
-      return [role.groups[chosen] || [], null];
+  /* 一个人名的各种历史写法：字符串、{name}、{label}、数组。
+     取不出来就当空，绝不让 [object Object] 混进屏面。 */
+  function nameOf(v, depth) {
+    if (v == null) return "";
+    if (typeof v === "string") return v.trim();
+    if (typeof v === "number") return String(v);
+    if (typeof v === "object") {
+      if ((depth || 0) >= 3) return "";
+      var inner = v.name != null ? v.name : (v.label != null ? v.label : (v.student != null ? v.student : ""));
+      return nameOf(inner, (depth || 0) + 1);
     }
-
-    var rot = role.rotation;
-    if (rot) {
-      if (rot.status !== "confirmed") return [null, "rotation-unconfirmed"];
-      if (rot.kind === "weekday-map") {
-        var person = (role.peopleMap || {})[String(weekday)];
-        if (!person) return [null, "weekday-not-mapped"];
-        return [[person], null];
-      }
-    }
-
-    return [role.people || [], null];
+    return "";
   }
 
-  function roleTriggers(role, blocks, noon, weekday) {
+  /* 名单统一成「去重、去空的姓名数组」。
+     顺手按分隔符拆开：配置里常见 people: ["张三、李四"]，
+     以前原样上屏碰巧没错，但按 id 核对时就对不上。人名里不会出现这些符号。 */
+  function nameList(v) {
+    if (v == null) return [];
+    var arr = Array.isArray(v) ? v : [v];
+    var out = [];
+    arr.forEach(function (x) {
+      var n = nameOf(x, 0);
+      if (!n || n === "[object Object]") return;
+      n.split(/[、\/／,，;；|｜]+/).forEach(function (part) {
+        var p = part.trim();
+        if (p && p !== "[object Object]" && out.indexOf(p) < 0) out.push(p);
+      });
+    });
+    return out;
+  }
+
+  /* 「这个岗位今天归谁」只有一个入口。
+     旧写法是三段 if：有 groups 就只看组、有 rotation 就只看星期表，
+     people 永远排在最后——老师在面板里亲手指定了人，只要配置里还留着
+     轮换的元数据，屏上照样「待定」。而且 rotation.status 没确认时，
+     就算 peopleMap 里明明写了今天是谁，也一律判成未知。
+     现在改成候选源列表，按「越具体越优先」排：老师指定 > 轮换到的那组 >
+     按星期表；空数组算「没指定」，继续往下找。返回 [名单, 原因, 来源]，
+     前两项的契约没变，来源只用来让面板解释「这次听谁的」。 */
+  function resolvePeople(role, group, groupReason, weekday) {
+    var cycle = role.cycle || {};
+    var chosen = group || cycle.current;
+
+    /* 岗位写了出人方式就只认这一种（edit 面板的「固定 / A·B 组 / 按星期」
+       开关写的就是它）。这样切方式不用删数据：切回轮流，原来的组和星期表
+       都还在。没写 mode 的老配置照旧按候选项优先级找，行为不变。 */
+    var list;
+    if (role.mode === "fixed") {
+      list = [{ key: "people", names: role.people }];
+    } else if (role.mode === "ab") {
+      list = [{ key: "group", names: role.groups && chosen ? role.groups[chosen] : null, group: chosen }];
+    } else if (role.mode === "weekday") {
+      list = [{ key: "weekday", names: role.peopleMap ? role.peopleMap[String(weekday)] : null }];
+    } else {
+      list = [
+        { key: "people", names: role.people },
+        { key: "group", names: role.groups && chosen ? role.groups[chosen] : null, group: chosen },
+        { key: "weekday", names: role.peopleMap ? role.peopleMap[String(weekday)] : null }
+      ];
+    }
+    var candidates = list;
+
+    for (var i = 0; i < candidates.length; i++) {
+      var names = nameList(candidates[i].names);
+      if (names.length) return [names, null, candidates[i].key];
+    }
+
+    /* 一个都没排：原因要分得清，面板才能告诉老师下一步该点哪儿 */
+    var mode = role.mode;
+    if (mode === "ab" || (!mode && role.groups)) {
+      return [null, groupReason || (chosen ? "group-empty" : "cycle-group-unconfirmed"), "none"];
+    }
+    if (mode === "weekday" || (!mode && (role.peopleMap || role.rotation))) {
+      return [null, "weekday-not-mapped", "none"];
+    }
+    return [null, "no-people", "none"];
+  }
+
+  function roleTriggers(role, blocks, noon, weekday, presents) {
     var freq = role.freq || {};
     var kind = freq.kind;
     var out = [];
+
+    /* 时段常驻（0.3.23）：老师在编辑面板里把岗位选进「晨间自主管理 /
+       课间 / 午间」任一时段后，这个岗位的触发完全由时段呈现决定
+       （整段都挂在值日条上），freq 不再另算——一个岗位一种呈现方式，
+       不叠加。freq=unset 的岗位也能被选进来。 */
+    if (presents) {
+      var mine = false;
+      ["reading", "break", "noon"].forEach(function (k) {
+        if ((presents[k] || []).indexOf(role.id) >= 0) mine = true;
+      });
+      if (mine) {
+        blocks.forEach(function (b) {
+          var k = b.type;
+          if (k !== "reading" && k !== "break" && k !== "noon") return;
+          if ((presents[k] || []).indexOf(role.id) < 0) return;
+          out.push({ at: b.start, end: b.end, block: b.seq, freqKind: "present" });
+        });
+        return out;
+      }
+    }
 
     if (kind === "unset") return out;
 
@@ -286,13 +386,17 @@
     return out;
   }
 
-  function buildDuties(roles, blocks, noon, weekday, group, groupReason) {
+  function buildDuties(roles, blocks, noon, weekday, group, groupReason, presents) {
     var duties = [];
     var unset = [];
     var unknown = [];
 
     (roles.roles || []).forEach(function (role) {
-      if (!role.freq || role.freq.kind === "unset") {
+      /* 时段常驻可以徃 unset 的岗位也挂上屏：被选中的 unset 岗位不跳过 */
+      var isPresent = presents && ["reading", "break", "noon"].some(function (k) {
+        return (presents[k] || []).indexOf(role.id) >= 0;
+      });
+      if ((!role.freq || role.freq.kind === "unset") && !isPresent) {
         unset.push(role.id);
         return;
       }
@@ -300,7 +404,8 @@
       var res = resolvePeople(role, group, groupReason, weekday);
       var people = res[0];
       var reason = res[1];
-      var triggers = roleTriggers(role, blocks, noon, weekday);
+      var from = res[2] || "none";
+      var triggers = roleTriggers(role, blocks, noon, weekday, presents);
       if (!triggers.length) return;
 
       if (people === null) {
@@ -315,10 +420,13 @@
           end: t.end,
           block: t.block,
           people: people,
+          /* peopleFrom：这次的人是从哪儿来的（people/group/weekday）。
+             面板据此说「这人是固定指定的」还是「今天轮到 A 组」。 */
+          peopleFrom: from,
           substitute: role.substitute || [],
           status: people !== null ? "ok" : "unknown",
           reason: reason,
-          freqKind: role.freq.kind,
+          freqKind: t.freqKind || role.freq.kind,
           order: role.order === undefined ? 0 : role.order,
           grp: role.grp === undefined ? null : role.grp,
           assign: role.assign === undefined ? "fixed" : role.assign,
@@ -410,7 +518,8 @@
       timeline.push(item);
     });
 
-    var dutyResult = buildDuties(roles, blocks, noon, weekday, group, groupReason);
+    var dutyResult = buildDuties(roles, blocks, noon, weekday, group, groupReason,
+                                 config.dutyPresents || null);
     var duties = dutyResult.duties;
     var unknown = dutyResult.unknown;
     var unset = dutyResult.unset;
@@ -482,6 +591,12 @@
     weekInfo: weekInfo,
     groupFor: groupFor,
     resolveDay: resolveDay,
+    /* 「今天这个岗位归谁」只有一个答案，就是这个函数。编辑面板也调它，
+       不再自己按 people / peopleMap / groups 另算一套——那样两处的
+       优先级顺序迟早不一样（曾经就是：面板先看 peopleMap，引擎先看
+       groups，同一个岗位两处显示不同的人）。 */
+    resolvePeople: resolvePeople,
+    nameList: nameList,
     t2m: t2m,
     m2t: m2t,
     parseDate: parseDate,

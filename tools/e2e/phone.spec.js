@@ -16,6 +16,22 @@ test("打开就能写，班名对得上", async ({ page }) => {
   await expect(page.locator("#text")).toHaveAttribute("placeholder", /写一句话/);
 });
 
+/* 2026-11-25 反馈：手机扫码后顶部班名写死成出厂的「五（1）班」，
+   向导里改的班级不跟随。根因是 ping 只读服务启动时的 conf.klass，
+   不读权威配置。现在 ping 优先取 config.meta.klass，这里用真实服务钉住。 */
+test("顶部班名跟随权威配置，不是出厂固定值", async ({ page, request }) => {
+  const cur = await (await request.get("/api/config/live")).json();
+  await request.post("/api/config/live", {
+    data: { config: { meta: { klass: "四（3）班" } }, baseRev: cur.rev }
+  });
+
+  await page.goto("/");
+  await expect(page.locator("#cls")).toHaveText("四（3）班");
+
+  const ping = await (await request.get("/api/ping")).json();
+  expect(ping.class, "ping 也回配置里的班名").toBe("四（3）班");
+});
+
 test("按得准：按钮不小于 44px，输入框不小于 16px", async ({ page }) => {
   await page.goto("/");
 
@@ -44,8 +60,14 @@ test("空着点发送只给提示，不会发出去", async ({ page, request }) 
   await page.locator("#send").click();
   await expect(page.locator("#toast")).toHaveText(/还没写内容/);
 
+  // 历史接口连「过了 until 的过期消息」一起返回（这是给历史列表用的）。
+  // 上一轮测试留下的过期消息不该让这条断言红——只数还在生效窗口内的。
+  const hub = await (await request.get("/api/ping")).json();
+  const nowHHMM = String(hub.time || "").slice(11, 16);
   const list = await (await request.get("/api/messages?n=50")).json();
-  expect(list.messages.filter((m) => !m.retractedAt)).toHaveLength(0);
+  const active = list.messages.filter((m) => !m.retractedAt
+    && (!m.until || m.until >= nowHHMM) && (!m.at || m.at <= nowHHMM));
+  expect(active).toHaveLength(0);
 });
 
 test("发一条能上屏，撤回能撤下来", async ({ page, request }) => {

@@ -1,7 +1,13 @@
 name: Release
 
 # 手动跑 = 只验证「这份代码能不能打出完整的包」，产物进 artifact；
-# 打 tag（v*）= 同上，并把 zip 和单文件版挂到 GitHub Release。
+# 打 tag（v*）= 同上，并把安装包 / 签名 / latest.json / 单文件演示版挂到 GitHub Release。
+#
+# 0.5.3 起只有一条发布线：Tauri 桌面安装包。
+# 老形态（解压即用的 zip + pythonw + PowerShell 看门狗 + 自解压安装器 + 页面内更新器）
+# 已退役，连同 `server/*.py`、`tools/package.py`、`tools/build_installer.py`、
+# `tools/make_update.py`、`tools/launcher/` 一起删除——那两个 job 也一并去掉。
+# 想给不想装软件的机器看效果，用同一次构建出来的单文件版（classbeat-tools single）。
 #
 # 仓库里没有 data/，一律用 sample/ 的化名班级构建。包名会带「五1班」，
 # 老师装上后首次打开自动进配置向导，改成自己的班即可。
@@ -18,90 +24,218 @@ env:
   TZ: Asia/Shanghai          # 包名里的日期用北京时间，不要跟着 runner 走 UTC
 
 jobs:
-  package:
-    runs-on: ubuntu-24.04
+  # ------------------------------------------------------------------
+  # 桌面版：Tauri 安装包 + 更新清单 + 单文件演示版
+  #
+  # 为什么必须有 latest.json：桌面版靠 tauri-plugin-updater + latest.json 更新。
+  # 少了它，releases/latest/download/latest.json 就是 404，老版本点「检查更新」
+  # 永远失败，只能手动下载重装。
+  #
+  # 需要两个仓库 secret（Settings → Secrets → Actions）：
+  #   TAURI_SIGNING_PRIVATE_KEY           更新签名私钥全文（minisign）
+  #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  私钥口令
+  # 公钥在 desktop/src-tauri/tauri.conf.json 的 plugins.updater.pubkey，
+  # 一旦换钥匙，所有老版本都验不过签名，务必沿用同一对。
+  # ------------------------------------------------------------------
+  desktop:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
         with:
-          python-version: "3.12"
+          workspaces: |
+            desktop/src-tauri -> target
+            desktop/server-rs -> target
+            desktop/tools-rs -> target
 
-      # 免安装运行时约 11 MB，从 python.org 下载。缓存住，
-      # 手动验证时不用每次都等这一下。
-      - name: 缓存免安装 Python
-        uses: actions/cache@v6
+      - uses: actions/setup-node@v7
         with:
-          path: tools/vendor
-          key: python-embed-3.12.10
+          node-version: "24"
 
-      - name: 用示例班级构建配置
-        run: python3 tools/bundle.py --data sample
-
-      - name: 打包（含免安装 Python）
-        run: python3 tools/package.py
-
-      # 更新清单只对正式 tag 有意义：下载地址要用 tag 才拼得出来。
-      # 生成后会按安装器的同一套规则自校验，坏清单不会流到 Release。
-      - name: 生成更新清单
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: 检查签名密钥
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        shell: bash
         run: |
-          set -e
-          zip=$(ls dist/*.zip | head -1)
-          python3 tools/make_update.py \
-            --zip "$zip" \
-            --tag "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            --notes-file CHANGELOG.md \
-            --min-version 0.2.0
-          test -s dist/update.json
-
-      - name: 检查产物
-        run: |
-          set -e
-          ls -lh dist
-          zip=$(ls dist/*.zip | head -1)
-          unzip -l "$zip" | grep -q "server/python/python.exe"
-          unzip -l "$zip" | grep -q "启动手机服务.bat"
-          unzip -l "$zip" | grep -q "app/setup.js"
-          unzip -l "$zip" | grep -q "MANIFEST.txt"
-          # 包里绝不能带真实班级数据或运行期文件
-          if unzip -l "$zip" | grep -Eq "/(data/|server/messages\.json|server/server\.log|server/service\.pid)"; then
-            echo "包里混进了不该发布的文件："
-            unzip -l "$zip" | grep -E "/(data/|server/messages\.json|server/server\.log|server/service\.pid)"
+          if [ -z "$KEY" ]; then
+            echo "::error::缺少 TAURI_SIGNING_PRIVATE_KEY；没有它出不了可更新的安装包。"
             exit 1
           fi
-          echo "zip=$zip" >> "$GITHUB_ENV"
-          if [ -f dist/update.json ]; then
-            python3 tools/make_update.py --check-only --dist dist
-          fi
-          echo "已确认：$zip 自带运行时、手机服务、配置向导、MANIFEST"
+          echo "签名密钥已配置（长度 ${#KEY}）"
+
+      # 服务与构建工具都是 Rust，先编出来：stage 要拷 classbeat-server.exe
+      - name: 构建服务与构建工具
+        run: |
+          cargo build --release --manifest-path desktop/server-rs/Cargo.toml
+          cargo build --release --manifest-path desktop/tools-rs/Cargo.toml
+
+      - name: 装配资源（示例班级）
+        run: desktop/tools-rs/target/release/classbeat-tools.exe stage --data sample
+
+      # 装配后复核：有几条不变量只有把资源铺好才看得到（版本双轨、资源里无 .py、
+      # build-info 与 tauri.conf 一致）。和 build_windows.ps1 的顺序保持一致。
+      - name: 装配后自检
+        run: desktop/tools-rs/target/release/classbeat-tools.exe verify
+
+      - name: 前端工具链
+        working-directory: desktop
+        run: npm ci
+
+      - name: 出桌面安装包
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build
+
+      # latest.json 的形状由 classbeat-tools 保证：它挑 .nsis.zip 优先、
+      # 缺 .sig 直接失败，签名原文写进 platforms.windows-x86_64.signature。
+      # notes 交给 --notes-file：大屏面板是 textContent 渲染，直接塞
+      # `head -30 CHANGELOG.md` 会显示成 "## 0.5.2 — 日期 - 条目 - 条目"，
+      # 工具取第一节、去掉 Markdown 记号、按「；」连成一句话再入库。
+      - name: 生成更新清单
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -e
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p desktop/dist/desktop
+          # 更新源 = 国内加速域名优先 + GitHub 原地址兜底（教室大屏不允许直连外网）。
+          # 清单里的安装包地址必须走加速域名，否则客户端就算从加速域名拿到清单，
+          # 下载安装包时仍会去连 GitHub 而失败。0.5.3 曾把这一层弄丢，务必保留。
+          # 换加速域名只需改 UPDATE_MIRROR 一行；客户端 endpoints 在更新器里
+          # 按 update-source.txt 依次尝试，二者用同一个前缀列表。
+          UPDATE_MIRROR="https://ghfast.top/"
+          ORIGIN_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          desktop/tools-rs/target/release/classbeat-tools.exe make-latest \
+            --bundle desktop/src-tauri/target/release/bundle/nsis \
+            --version "$version" \
+            --base-url "${UPDATE_MIRROR}${ORIGIN_URL}" \
+            --out desktop/dist/desktop/latest.json \
+            --notes-file CHANGELOG.md \
+            --notes-max 300
+          cat desktop/dist/desktop/latest.json
+
+      # 单文件演示版：整个大屏内联成一个 html，双击就开，不用安装。
+      # 数据用 sample 的化名班级；版本号取 app/version.js（界面版本），
+      # 构建号取当前提交，和安装版显示的是同一套。
+      - name: 出单文件演示版
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -e
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p desktop/dist/desktop
+          desktop/tools-rs/target/release/classbeat-tools.exe single \
+            --data sample \
+            --out "desktop/dist/desktop/classbeat-$version-single.html"
+
+      # 发版前的更新链路自检：下面每一条不成立，老版本都会更新失败或反复提示更新。
+      # 这些坑都真出过——签名与安装包配错会让所有老版本验签失败；清单版本与标 tag
+      # 不一致会让客户端升上来后仍显示旧版本，于是「发现新版本」永远弹不完。
+      - name: 更新链路自检（发布前）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $bad = New-Object System.Collections.Generic.List[string]
+          $jsonPath = 'desktop/dist/desktop/latest.json'
+          if (-not (Test-Path $jsonPath)) { throw "缺少 $jsonPath，老版本将永远检查不到更新" }
+          $json = Get-Content $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+          # 1) 清单版本必须等于 tag
+          if ($json.version -ne $version) { $bad.Add("清单版本 $($json.version) 与 tag $version 不一致") }
+
+          $plat = $json.platforms.'windows-x86_64'
+          if (-not $plat) { $bad.Add('清单里没有 windows-x86_64 条目') }
+          else {
+            # 2) 下载地址必须指向本次 tag，且走国内加速域名（教室大屏连不上 GitHub 原地址）
+            if ($plat.url -notlike "*/v$version/*") { $bad.Add("清单地址没指向本次 tag：$($plat.url)") }
+            if ($plat.url -notlike 'https://ghfast.top/*') { $bad.Add("清单地址没走加速域名：$($plat.url)") }
+
+            # 3) 地址里的文件名必须是这次真实产出的安装包
+            $leaf = ($plat.url -split '/')[-1]
+            $exe = "desktop/src-tauri/target/release/bundle/nsis/$leaf"
+            if (-not (Test-Path $exe)) { $bad.Add("清单指向的安装包不存在：$leaf") }
+            else {
+              # 4) 签名必须就是这个包的 .sig —— 配错会让所有老版本验签失败
+              $sigFile = "$exe.sig"
+              if (-not (Test-Path $sigFile)) { $bad.Add("缺少 $leaf.sig") }
+              else {
+                $sig = (Get-Content $sigFile -Raw -Encoding UTF8).Trim()
+                if ($sig -ne $plat.signature.Trim()) { $bad.Add('清单里的 signature 与该安装包的 .sig 不一致') }
+              }
+              # 5) 安装包内嵌版本必须是新版本：装完版本没变会触发无限「发现新版本」
+              $pv = (Get-Item $exe).VersionInfo.ProductVersion
+              if ($pv -ne $version) { $bad.Add("安装包 ProductVersion=$pv，与 $version 不一致（装完版本不变，会反复提示更新）") }
+              $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+              if ($mb -lt 1) { $bad.Add("安装包只有 $mb MB，明显不对") }
+              Write-Host "安装包 $leaf · $mb MB · ProductVersion=$pv"
+            }
+          }
+
+          # 6) 单文件演示版要跟着一起出
+          $single = "desktop/dist/desktop/classbeat-$version-single.html"
+          if (-not (Test-Path $single)) { $bad.Add("缺少单文件演示版 classbeat-$version-single.html") }
+
+          if ($bad.Count -gt 0) {
+            $bad | ForEach-Object { Write-Host "::error::更新链路自检：$_" }
+            throw "更新链路自检未通过（$($bad.Count) 条），已拦下这次发版"
+          }
+          Write-Host "::notice::更新链路自检通过：清单 / 签名 / 安装包版本 / 加速地址 全部一致"
 
       - name: 上传产物
         uses: actions/upload-artifact@v7
         with:
-          name: classbeat-package
+          name: classbeat-desktop
           path: |
-            dist/*.zip
-            dist/*-single.html
-          retention-days: 30
-
-      - name: 上传更新清单
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v7
-        with:
-          name: classbeat-update-manifest
-          path: dist/update.json
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/nsis/*.sig
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+            desktop/dist/desktop/latest.json
+            desktop/dist/desktop/*-single.html
           retention-days: 30
 
       - name: 发布到 Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -e
+          version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "$zip" dist/*-single.html dist/update.json \
+            desktop/src-tauri/target/release/bundle/nsis/ClassBeat_"$version"_x64-setup.exe \
+            desktop/src-tauri/target/release/bundle/nsis/ClassBeat_"$version"_x64-setup.exe.sig \
+            desktop/dist/desktop/latest.json \
+            "desktop/dist/desktop/classbeat-$version-single.html" \
             --title "ClassBeat $GITHUB_REF_NAME" \
-            --notes "Windows：下载 classbeat-版本号.zip，解压后双击「打开大屏.bat」；只想看看效果可下载 classbeat-版本号-single.html 双击打开；附件名用纯英文，是因为 GitHub 会把中文附件名净化成「1.-.-」，包内目录仍是中文；完整说明见仓库 CHANGELOG.md。" \
-            --generate-notes \
+            --notes "桌面版（推荐）：下载 ClassBeat_${version}_x64-setup.exe 双击安装——不需要管理员密码，装到本机用户目录，班级数据保留，装完自动建桌面图标、打开即全屏。已经在用旧版的不用重新下载，大屏右下角「⋯」→ 更新里点「检查更新」就能升上来（更新器读的是同一次发布的 latest.json）。只想看看效果：下载 classbeat-${version}-single.html 双击打开，不用安装（单文件版没有手机发消息，也不能自更新）。附件名用纯英文，是因为 GitHub 会把中文附件名净化成「1.-.-」，包内目录仍是中文；完整说明见仓库 CHANGELOG.md。" \
             --verify-tag
+          echo "更新器入口：https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+
+      # 发布后回读：确认加速域名上的 latest.json 已经指向新版本。
+      # 不阻断发版（代理缓存可能有延迟），但留一条明确记录——老师反馈
+      # 「点了更新却说已是最新」时，先看这一步的结果就能分清是缓存还是别的问题。
+      - name: 发布后回读清单
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -sL --max-time 20 \
+              "https://ghfast.top/https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" \
+              | grep -o '"version": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+            echo "第 $i 次：加速域名上的清单版本 = ${got:-（取不到）}"
+            if [ "$got" = "$version" ]; then
+              echo "::notice::加速域名已指向 v$version，客户端点检查更新即可拿到"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::warning::加速域名清单仍未指向 v$version（多半是代理缓存）。客户端已带防缓存参数，稍后会自行取到；如长期不生效，检查 release 是否为草稿或预发布。"
+          exit 0

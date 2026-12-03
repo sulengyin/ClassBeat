@@ -16,24 +16,21 @@ backups/
 node_modules/
 playwright-report/
 test-results/
+.pw-out-*/
 e2e-results.json
 
 # 运行时产生的消息，可能含老师写的话
 server/messages.json
 server/messages.json.bad
+# 配置的唯一权威副本：班级名、老师姓名、学生名单，等同 data/，只在老师本机
+server/config.json
+server/config.json.tmp
 # 上次启动的局域网地址，只对这台机器有意义
 server/net.json
 # 无窗运行时的日志与 pid（排错看它，不进仓库）
 server/server.log
 server/server.log.1
 server/service.pid
-
-# 全屏启动器 / 看门狗 / 逃生门的运行产物（排错看它们，不进仓库）
-tools/launcher/*.log
-tools/launcher/*.log.old
-tools/launcher/server.out.log
-tools/launcher/server.err.log
-tools/launcher/stop.flag
 
 # 本地工作文档（含真实姓名与真实数据推导），公开版在 docs/
 /PLAN.md
@@ -49,6 +46,3 @@ motion-effects-collector/
 Thumbs.db
 __pycache__/
 *.pyc
-
-# 打包时下载的免安装 Python 运行时（11 MB，不占仓库）
-tools/vendor/*.zip

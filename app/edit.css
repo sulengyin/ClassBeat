@@ -92,6 +92,21 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
 .ep-stepbtn:active{background:#FFD64F;color:#2B1D10}
 .ep-steptag{font-size:2.2vmin;color:#C1B09A}
 
+/* 提醒事项的「哪几天显示」：一排可多选的星期按钮 */
+.ep-rem-days{display:flex;align-items:center;gap:1.2vmin;margin:.6vmin 0;flex-wrap:wrap}
+.ep-daybtn{font:inherit;font-size:2.4vmin;font-weight:500;line-height:1;
+           min-width:44px;min-height:44px;padding:0 1.4vmin;
+           display:flex;align-items:center;justify-content:center;
+           border:.28vmin solid #6B5641;border-radius:1.3vmin;
+           background:transparent;color:#C1B09A;cursor:pointer}
+.ep-daybtn.on{background:#FFD64F;border-color:#FFD64F;color:#2B1D10;font-weight:900}
+
+/* 每个时段一个分组：默认一句 + 星期显示 + 可展开的按星期覆盖 */
+.ep-tipseg{margin:0 0 2vmin;padding-bottom:1.6vmin;border-bottom:.2vmin dashed rgba(107,86,65,.25)}
+.ep-wdrow{margin:.8vmin 0 .4vmin;padding:1.2vmin;border-radius:1.2vmin;
+          background:rgba(107,86,65,.06)}
+.ep-wdtoggle{margin-top:.8vmin;font-size:2vmin}
+
 .ep-hintrow{margin-top:1.3vmin}
 .ep-warn{display:flex;align-items:center;gap:1.5vmin;flex-wrap:wrap;
          font-size:2.2vmin;color:#2B1D10;background:#FFD64F;
@@ -107,6 +122,13 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
         border:.26vmin solid #6B5641;background:#3D2D20;color:#DCCDB6;cursor:pointer}
 .ep-opt.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10}
 .ep-opt.urgent.on{background:#DE3B34;border-color:#F1E3C6;color:#FFF6F3}
+/* 常驻区：还没选人的岗位用虚线框标出，提醒先去选人再勾常驻。
+   选中态必须和普通按钮一样亮底深字，一眼能看出勾上了：
+   原来 on 态沿用深底+琥珀字，和没选中几乎一模一样，老师分不清到底勾没勾。
+   虚线保留（仍提示还没选人），但边框加粗提亮，和未选中态拉开强对比，
+   教室一体机强光下也看得清。 */
+.ep-opt.ep-opt-warn{border-style:dashed;border-color:#B0803C;color:#F2C879}
+.ep-opt.ep-opt-warn.on{background:#FFD64F;border-color:#FFF3D0;color:#2B1D10;border-width:.42vmin}
 
 .ep-recall{display:flex;flex-wrap:wrap;gap:.9vmin;margin-top:1.5vmin;align-items:center}
 .ep-recall-label{font-size:2vmin;color:#8E7B66;letter-spacing:.14em}
@@ -126,8 +148,22 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
 .ep-primary:active{transform:translateY(.2vmin)}
 .ep-ghost{font:inherit;font-size:2.4vmin;padding:1.4vmin 2.4vmin;border-radius:1.3vmin;
           border:.26vmin solid #6B5641;background:transparent;color:#C1B09A;cursor:pointer}
+/* 单人岗位的「以后一直用这个人」：勾上后变黄，和候选里的人名选中态一致 */
+.ep-pin-always{margin-top:1.1vmin;width:100%}
+.ep-pin-always.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10;font-weight:900}
+/* 课务弹窗：这一科由谁上，点一下就填进输入框，填完仍可改字 */
+.ep-teachers{display:flex;flex-wrap:wrap;gap:.7vmin;align-items:center;margin-top:1vmin}
+.ep-teachers-tip{font-size:1.9vmin;color:#8E7B66;letter-spacing:.06em}
+.ep-teacher-chip{font:inherit;font-size:2.2vmin;padding:.9vmin 1.6vmin;border-radius:1vmin;
+                 border:.24vmin solid #6B5641;background:#3D2D20;color:#E2D4BC;cursor:pointer}
+.ep-teacher-chip:active{background:#FFD64F;color:#2B1D10}
 
 .ep-rows{display:flex;flex-direction:column;gap:.8vmin;max-height:54vmin;overflow:auto}
+/* 新增小岗位按钮：和列表分开，一眼能找到 */
+.ep-addrole{font:inherit;font-size:2.3vmin;font-weight:800;width:100%;
+            padding:1.3vmin 1.6vmin;margin-bottom:1.2vmin;border-radius:1.2vmin;
+            border:.24vmin dashed #B0803C;background:#3D2D20;color:#F2C879;cursor:pointer}
+.ep-addrole:hover{background:#4A3728;border-color:#E0A84E;color:#FFD64F}
 .ep-rowline{display:flex;align-items:center;gap:.6vmin}
 .ep-rowline .ep-row{flex:1;min-width:0}
 .ep-row{display:flex;align-items:center;gap:1.5vmin;width:100%;text-align:left;
@@ -147,13 +183,96 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
            overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-row .x{color:#7C6A56;font-size:2.1vmin;flex:none}
 
+/* 值日行：人名自己是一个按钮，点谁就直接改谁（0.5.6）。
+   以前一行只有一个人名串 + 一个「换」，想改第二个人要先开面板再找。 */
+.ep-modebadge{flex:none;font-size:1.9vmin;font-weight:800;letter-spacing:.02em;
+              padding:.5vmin 1vmin;border-radius:.9vmin;
+              border:.2vmin solid #6B5641;background:#3D2D20;color:#C1B09A}
+.ep-modebadge.on{border-color:#B0803C;color:#F2C879}
+.ep-who{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.5vmin;align-items:center}
+.ep-namechip{font:inherit;font-size:2.3vmin;font-weight:700;
+             padding:.7vmin 1.3vmin;border-radius:1vmin;
+             border:.22vmin solid #6B5641;background:#3D2D20;color:#E2D4BC;cursor:pointer}
+.ep-namechip:hover{background:#4A3728;border-color:#FFD64F;color:#FBF3DF}
+.ep-who-empty{font-size:2.2vmin;color:#8E7B66}
+
+/* 出人方式：三个按钮，当前的那种按下去 */
+.ep-modeseg{display:flex;gap:.7vmin;margin:1.6vmin 0 .8vmin}
+.ep-modebtn{font:inherit;font-size:2.2vmin;font-weight:800;flex:1;
+            padding:1.1vmin .6vmin;border-radius:1.1vmin;
+            border:.24vmin solid #6B5641;background:#3D2D20;color:#C1B09A;cursor:pointer}
+.ep-modebtn:hover{background:#4A3728;border-color:#A08A6E}
+.ep-modebtn.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10}
+
+/* 已选区：和候选贴在一起，点一下摘掉一个人 */
+.ep-picked{margin-top:1.4vmin;padding:1.2vmin 1.4vmin;border-radius:1.4vmin;
+           background:#2A1F16;border:.22vmin solid #6B5641}
+.ep-picked-head{display:flex;align-items:center;justify-content:space-between;gap:1vmin}
+.ep-picked-t{font-size:2.2vmin;font-weight:800;color:#FBF3DF}
+.ep-picked-clear{font:inherit;font-size:1.9vmin;padding:.6vmin 1.2vmin;border-radius:.9vmin;
+                 border:.2vmin solid #6B5641;background:transparent;color:#C1B09A;cursor:pointer}
+.ep-picked-clear:hover{border-color:#F08A7E;color:#F08A7E}
+.ep-seats{display:flex;flex-wrap:wrap;gap:.6vmin;margin-top:.9vmin}
+.ep-seats[hidden]{display:none}
+.ep-seat{font:inherit;font-size:2.1vmin;font-weight:800;padding:.8vmin 1.3vmin;
+         border-radius:1vmin;border:.22vmin solid #6B5641;background:#3D2D20;
+         color:#C1B09A;cursor:pointer}
+.ep-seat.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10}
+.ep-pickchips{display:flex;flex-wrap:wrap;gap:.6vmin;margin-top:1vmin}
+.ep-picked-empty{font-size:2.1vmin;color:#8E7B66}
+.ep-pickchip{font:inherit;font-size:2.2vmin;font-weight:700;padding:.8vmin 1.3vmin;
+             border-radius:1vmin;border:.22vmin solid #B0803C;background:#43301F;
+             color:#F2C879;cursor:pointer}
+.ep-pickchip:hover{border-color:#F08A7E;color:#F08A7E}
+.ep-pickchip.focus{border-color:#FFD64F;color:#FFD64F}
+.ep-person-none{grid-column:1/-1;font-size:2.1vmin;color:#8E7B66}
+.ep-picked-warn{font-size:2vmin;font-weight:700;color:#E8B45A;padding-left:.6vmin}
+.ep-seatmix{display:inline-flex;gap:.3vmin;margin-left:.8vmin}
+.ep-seatmix-btn{font:inherit;font-size:1.9vmin;font-weight:800;padding:.5vmin .9vmin;
+                 border-radius:.8vmin;border:.2vmin solid #6B5641;background:transparent;
+                 color:#8E7B66;cursor:pointer}
+.ep-seatmix-btn.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10}
+
 .ep-dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
            width:62vmin;max-height:82vmin;overflow:auto;background:#33251B;
            border:.32vmin solid #F1E3C6;border-radius:2.8vmin;padding:2.8vmin;
            box-shadow:1.4vmin 1.4vmin 0 rgba(0,0,0,.4);z-index:120}
-.ep-dialog.picker{width:78vmin}
+.ep-dialog.picker{width:78vmin;height:82vmin;max-height:none;display:flex;flex-direction:column;
+                  overflow:hidden}
+/* 换人卡片自己绝不滚动：一体机没有滚轮，「要滚才能看见」等于看不见。
+   整卡定高之后，高度富余/不足全由候选区吸收（它内部自己滚），
+   已选、方式、常用组、保存按钮都按内容定高，永远露在外面。 */
+.ep-dialog.picker > .ep-dialog-head,
+.ep-dialog.picker > .ep-input,
+.ep-dialog.picker > .ep-picked,
+.ep-dialog.picker > .ep-modeseg,
+.ep-dialog.picker > .ep-groups,
+.ep-dialog.picker > .ep-actrow{flex:0 0 auto}
+.ep-dialog.picker > .ep-people{flex:1 1 auto;min-height:11vmin;max-height:none;
+                               align-content:start}
+/* 已选和常用组也可能长：各自封顶后内部滚，别把下面的东西挤出去 */
+.ep-dialog.picker > .ep-picked{max-height:26vmin;overflow:auto}
+.ep-dialog.picker > .ep-groups{max-height:9vmin;overflow:auto}
+/* 候选区和已选区会各自内部滚。默认滚动条在 WebView2 里只有几个像素，
+   触摸屏上等于没有——画粗一点，老师才知道下面还有名字。 */
+.ep-dialog.picker > .ep-people::-webkit-scrollbar,
+.ep-dialog.picker > .ep-picked::-webkit-scrollbar,
+.ep-dialog.picker > .ep-groups::-webkit-scrollbar{width:1.1vmin}
+.ep-dialog.picker > .ep-people::-webkit-scrollbar-thumb,
+.ep-dialog.picker > .ep-picked::-webkit-scrollbar-thumb,
+.ep-dialog.picker > .ep-groups::-webkit-scrollbar-thumb{background:#6B5641;border-radius:.6vmin}
+.ep-dialog.picker > .ep-people::-webkit-scrollbar-track,
+.ep-dialog.picker > .ep-picked::-webkit-scrollbar-track,
+.ep-dialog.picker > .ep-groups::-webkit-scrollbar-track{background:transparent}
 .ep-dialog-title{font-size:2.9vmin;font-weight:900;margin-bottom:1.8vmin}
 .ep-dialog .ep-input{margin-bottom:1.3vmin}
+/* 岗位改名行：改名和选人一起保存 */
+.ep-picker-name{display:flex;align-items:center;gap:1.2vmin;margin-bottom:1.3vmin}
+.ep-picker-name > span{font-size:2.2vmin;color:#C1B09A;flex:none;letter-spacing:.08em}
+.ep-role-name-input{font:inherit;font-size:2.5vmin;flex:1;min-width:0;padding:1.2vmin 1.5vmin;
+                    border-radius:1.1vmin;border:.2vmin solid #6B5641;background:#3D2D20;color:#E2D4BC}
+.ep-role-name-input:focus{border-color:#FFD64F}
+.ep-role-name-input::placeholder{color:#7C6A56}
 
 /* 换人卡片：遮罩挡住后面的岗位，右上角留一个 44px 的明确关闭按钮，
    一体机上不靠「点空白处」猜着退出 */
@@ -168,10 +287,15 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
 .ep-dialog-close:hover{background:#4A3728;border-color:#A08A6E}
 
 .ep-people{display:grid;grid-template-columns:repeat(4,1fr);gap:.9vmin;margin-top:1.3vmin;
-           max-height:42vmin;overflow:auto}
+           max-height:30vmin;overflow:auto}
 .ep-person{font:inherit;font-size:2.6vmin;padding:1.4vmin .8vmin;border-radius:1.2vmin;
            border:.24vmin solid #6B5641;background:#3D2D20;color:#E2D4BC;cursor:pointer}
 .ep-person.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10;font-weight:900}
+/* 名单里搜不到时就地加人：占满一行，和候选人分开，不会误当成一个学生 */
+.ep-addperson{grid-column:1/-1;font:inherit;font-size:2.3vmin;font-weight:800;
+              padding:1.3vmin 1.6vmin;border-radius:1.2vmin;
+              border:.24vmin dashed #B0803C;background:#3D2D20;color:#F2C879;cursor:pointer}
+.ep-addperson:hover{background:#4A3728;border-color:#E0A84E;color:#FFD64F}
 
 .ep-groups{display:flex;flex-wrap:wrap;gap:.8vmin;align-items:center;margin-bottom:1.3vmin}
 .ep-groups-label{font-size:2vmin;color:#8E7B66;letter-spacing:.12em;margin-right:.4vmin}
@@ -180,6 +304,39 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
                border-radius:1vmin;border:.24vmin solid #6B5641;background:#3D2D20;
                color:#E2D4BC;cursor:pointer}
 .ep-group-chip:hover{background:#4A3728;border-color:#A08A6E}
+.ep-group-chip.ep-group-warn{border-style:dashed;border-color:#B0803C;color:#F2C879}
+/* 点过的组要有「按下去」的样子。以前点完毫无变化，
+   老师根本不知道自己有没有带入成功——这是「点和没点几乎没变化」的根。 */
+.ep-group-chip.on{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10;font-weight:900}
+.ep-group-chip.on:hover{background:#FFDE72;border-color:#F1E3C6}
+.ep-group-chip.on.ep-group-warn{border-style:dashed;border-color:#B0803C;color:#7A4E12}
+
+/* 状态行：现在列的是哪批人（今天这一轮 / 已带入某组） */
+.ep-pickstatus{display:flex;align-items:center;gap:1.2vmin;min-height:3.4vmin;
+               font-size:2.1vmin;color:#C8B49A}
+.ep-pickstatus-t{font-weight:700}
+.ep-pickstatus-w{color:#E8B45A;font-weight:700}
+.ep-pickstatus-x{font:inherit;font-size:2vmin;line-height:1;padding:.7vmin 1.3vmin;
+                 border-radius:1vmin;border:.22vmin solid #6B5641;
+                 background:transparent;color:#E2D4BC;cursor:pointer}
+.ep-pickstatus-x:hover{background:#4A3728;border-color:#A08A6E}
+
+/* 「?」说明：点一下展开，再点收起。一体机上没有悬停，只能点——
+   这也是为什么不用 title：在触摸屏上它永远不会出现。 */
+.ep-helpw{position:relative;display:inline-flex;vertical-align:middle}
+.ep-help{font:inherit;font-size:1.9vmin;line-height:1;width:3.4vmin;height:3.4vmin;
+         border-radius:50%;border:.22vmin solid #6B5641;background:transparent;
+         color:#C8B49A;cursor:pointer;padding:0}
+.ep-help:hover{background:#4A3728;border-color:#A08A6E;color:#FFD64F}
+.ep-helpw.open .ep-help{background:#FFD64F;border-color:#F1E3C6;color:#2B1D10}
+.ep-helptip{display:none;position:absolute;left:0;top:4.2vmin;z-index:8;
+            width:54vmin;max-width:72vw;padding:1.4vmin 1.6vmin;border-radius:1.2vmin;
+            background:#2A1F16;border:.22vmin solid #6B5641;color:#E2D4BC;
+            font-size:2vmin;line-height:1.7;font-weight:400;text-align:left;
+            box-shadow:0 .8vmin 2vmin rgba(0,0,0,.45)}
+.ep-helpw.open .ep-helptip{display:block}
+.ep-pickhint{display:flex;align-items:center;gap:1vmin;flex-wrap:wrap;
+             font-size:2.1vmin;color:#A8957E;margin:.4vmin 0 0}
 .ep-group-del{font:inherit;font-size:2vmin;line-height:1;padding:.7vmin .9vmin;
               border-radius:1vmin;border:.24vmin solid #6E3A32;background:transparent;
               color:#F08A7E;cursor:pointer}
@@ -227,7 +384,10 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
         border-bottom:.18vmin dashed rgba(241,227,198,.14);flex-wrap:wrap}
 .tt-row.bad{background:rgba(214,69,44,.16);border-radius:1vmin;
         box-shadow:inset 0 0 0 .2vmin rgba(214,69,44,.5)}
-.tt-time{font:inherit;font-size:2.3vmin;font-weight:700;width:13.5vmin;
+/* 时间输入不给固定宽度：一体机浏览器的 type=time 控件原生宽度各不相同，
+   固定宽度小于它就把 08:10 裁成 08:1（真机反馈 2026-11-17）。改成自适应
+   + 最小宽度保住行内节奏，值永远完整可见。 */
+.tt-time{font:inherit;font-size:2.3vmin;font-weight:700;width:auto;min-width:13.5vmin;
         padding:.9vmin 1.1vmin;border-radius:1vmin;background:#241A13;
         border:.26vmin solid #6B5641;color:#FBF3DF;outline:none}
 .tt-time:focus{border-color:#FFD64F}
@@ -246,5 +406,15 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
         border-radius:1vmin;border:.24vmin solid #6B5641;background:#2C2017;
         color:#C1B09A;cursor:pointer}
 .tt-mini.off{opacity:.28;cursor:not-allowed}
+/* 作息保护：锁定的正课/眼操/课间时间框变暗，一眼看出"这些不该随手改" */
+.tt-time.tt-locked{color:#8A7660;background:#1C130D;border-color:#4A3B2C;cursor:not-allowed}
+.tt-guard{display:flex;align-items:center;gap:1.2vmin;margin:.4vmin 0 1.4vmin;flex-wrap:wrap}
+.tt-guard-note{font-size:2vmin;color:#A8957E;line-height:1.6;flex:1;min-width:40vmin}
 .tt-actions{display:flex;gap:1.2vmin;margin-top:1.6vmin}
+.ep-ghost.off{opacity:.28;cursor:not-allowed}
+/* 时段常驻：每时段一个子块，虚线分隔，时段名突出——三行岗位列表
+   长得一样，不分隔老师只能靠找重复判断哪段是谁的 */
+.ep-slot{padding:1.2vmin 0 1.6vmin;border-bottom:.2vmin dashed rgba(241,227,198,.25)}
+.ep-slot:last-child{border-bottom:none;padding-bottom:.2vmin}
+.ep-slot-title{font-size:2.4vmin;font-weight:700;color:#FFD64F;margin-bottom:.8vmin}
 .tt-sum{font-size:2.1vmin;color:#A8957E;line-height:1.7;margin-top:1.2vmin}

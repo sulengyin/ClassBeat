@@ -3,15 +3,19 @@
  * 解决的不是"改一个时间"（作息页早就能改），是"从空白到这个班的屏"：
  * 别的老师拿到包，屏上是别人的班、别人的作息、别人的课表。
  *
- * 四步：班级 → 作息 → 课表 → 岗位 / 文案。每一步都能跳过，改完立刻生效，
- * 不用重新打包、不用命令行。产出仍是 localStorage 里的本机配置，
+ * 五步：班级 → 名单 → 作息 → 课表 → 岗位 / 文案。每一步都能跳过（班级名除外），
+ * 改完立刻生效，不用重新打包、不用命令行。产出仍是 localStorage 里的本机配置，
  * 换电脑时用「导出设置」把整份带走。
  *
- * 第四步只做最小编辑：岗位能改名称和职责，文案能改常用的那几组。
- * 人员名单、执行频率、轮换规则一律原样保留——那些不是改字能解决的，
- * 硬改只会让屏上出现一半新一半旧的岗位。
+ * 步骤表在 STEPS 里声明，加一步只改那张表：不要再写 state.step === 2 这样的序号，
+ * 序号一散，加一步就会串页（名单当初就是因为没有位置，才被塞进导入面板的）。
  *
- * 岗位表可以粘贴进来做辅助识别：拆出岗位名 / 职责 / 人员，姓名拿本班名册
+ * 最后一步只做两件事：把岗位表读进来、把常用的文案填上。
+ * 岗位的名称、职责、执行频率、换人方式一律到编辑模式改——配置阶段不提供
+ * 这些字段的编辑，否则同一个字段两处能改，改坏了不知道以哪边为准，
+ * 一页也因此长得要滚很久（2026-11-25 反馈）。
+ *
+ * 岗位表就是本班的岗位清单：拆出岗位名 / 职责 / 人员，姓名拿本班名册
  * 比一次（精确 / 疑似错字 / 未找到 / 同名）。识别记录只留在草稿里，
  * 绝不写进 roles.json；未识别的姓名不会写入，也不会自动新增学生。
  * 表上的数字编号一律不解释（"1 沈亦然" 只当带编号的姓名，不当周几）。
@@ -24,7 +28,27 @@
 
   var KEY = "rhythm.setup.draft.v1";
   var DRAFT_DAYS = 7;
-  var STEP_NAMES = ["班级", "作息", "课表", "岗位 / 文案"];
+
+  /* 向导的每一步只在这里声明一次。
+     以前是「一个名字数组 + 散在五处的 step === 0 / step < 3 / state.step = 3」：
+     加一步要改六处，漏一处就静默走错页；草稿里存的还是 step 序号，
+     加一步之后老师上次停的地方会整体错位（停在「作息」的人被带到「课表」）。
+     现在：id 是稳定标识，草稿存 id 不存序号；canLeave 和步骤绑在一起，
+     返回 true 或一句「为什么还不能走」，不再靠序号去认这是哪一步。 */
+  var STEPS = [
+    { id: "class", name: "班级", render: pageClass, canLeave: leaveClass },
+    { id: "roster", name: "名单", render: pageRoster, canLeave: leaveRoster },
+    { id: "time", name: "作息", render: pageTime, canLeave: leaveTime },
+    { id: "grid", name: "课表", render: pageGrid, canLeave: null },
+    { id: "done", name: "岗位 / 文案", render: pageDone, canLeave: null }
+  ];
+
+  function lastStep() { return STEPS.length - 1; }
+
+  function stepIndexOf(id) {
+    for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) return i;
+    return 0;
+  }
 
   /* 「早读」自 0.2.1 起改叫「晨间自主管理」。旧配置里块名存的还是「早读」，
      只在显示时换新名；草稿和已保存的数据都不改。 */
@@ -61,7 +85,7 @@
 
   function localStore() { return root.Store || {}; }
 
-  /* 当前生效文案（包内默认 + 本机改动）。第四步改的就是这一份。 */
+  /* 当前生效文案（包内默认 + 本机改动）。最后一步改的就是这一份。 */
   function effectiveTexts() {
     return localStore().texts ? (localStore().texts() || {}) : ((root.RHYTHM_DATA && root.RHYTHM_DATA.texts) || {});
   }
@@ -155,53 +179,470 @@
     return String(s == null ? "" : s).replace(/\u00a0/g, " ").replace(/[ \t\r\n]+/g, " ").trim();
   }
 
-  /* 老师在面板里修正过的名单，只用于姓名核对，不写回班级数据。
-     存在 Store 的 config.students 里，跟作息、岗位一样属于本机配置。 */
+  /* 人名归一化只有 Store 一份实现（app/store.js 的 personNameOf）。
+     这里以前自带第三套：它不递归、也不挡 [object Object]，
+     `tidy(s.name)` 遇到对象就直接产出字符串 "[object Object]"，
+     再当成一个「未找到的学生」一路走进核对结果。 */
+  function nameOf(x) {
+    if (root.Store && root.Store.personNameOf) return root.Store.personNameOf(x);
+    return typeof x === "string" ? tidy(x) : "";
+  }
+
+  /* 本班名单的权威只有一份：Store 里的 config.students。
+     班级数据（RHYTHM_DATA.students）里那份只是**初值**——打包来源班带的
+     可能是别人的名单（2026-11-19 真机反馈②：模板包的样例名单被当成本班
+     学生，换人候选里冒出别班的名字）。所以它只在老师还没有本机名单时
+     当参考显示，点「保存名单」才真正写进本机。
+     换人候选（edit.js 的 rosterStudents）只认本机这份，故意不回落：
+     那儿一回落，别班的名单就会直接混进候选。 */
   function rosterOverride() {
     var cfg = root.Store && root.Store.config ? root.Store.config() : null;
     var d = cfg && cfg.students;
-    return Array.isArray(d) && d.length ? d : null;
+    /* 空数组也算「本机有名单，只是空的」——老师把人都删掉了，
+       不能因此回落到班级数据里那 48 个人（那样删了等于没删）。 */
+    return Array.isArray(d) ? d : null;
   }
 
+  /* 能在屏上出现的学生（停用的不算）。
+     一律从 rosterAll 派生，别在这儿另写一套过滤——两套过滤迟早给出两个答案。 */
   function rosterNames() {
-    var d = rosterOverride() || (root.RHYTHM_DATA && root.RHYTHM_DATA.students);
+    return rosterAll().filter(function (s) { return s.active !== false; })
+      .map(function (s) { return s.name; });
+  }
+
+  /* 从任意文本里挑出姓名。见过的来源有三种：手打的一行一个、
+     从 Excel 复制的整列（带「姓名」表头和序号）、Word 表格（tab 分列）。
+     规则只有一条——看起来像个人名。
+     不这么筛，表头会被当成一个叫「姓名」的学生写进名单，
+     换人时候选里就多出两个字的假人；序号也会变成学号。 */
+  var ROSTER_HEADER = /^(姓名|学生姓名|学生|名字|名单|序号|学号|编号|班级|性别|男|女|备注|联系电话|name|no\.?)$/i;
+
+  /* 一张「班级信息表」里除了姓名，还常有「学校：…」「班级：…」「班主任：…」
+     这样的字段行。它们的值（「五（1）班」「张老师」）都短得像人名，
+     以前一律被当成学生加进名单——老师看到的就是「上传了文件，班主任没填上，
+     名单里却多了个老师」。这里先把字段行认出来：值回填到对应字段，
+     行本身不参与姓名提取。 */
+  var META_LINE = /^\s*(学校|校区|班级|年级|班主任|任课教师|教师|老师)\s*[：:]/;
+
+  function metaFromText(text) {
+    var out = {};
+    String(text == null ? "" : text).split(/[\r\n]+/).forEach(function (line) {
+      var m = String(line).match(/^\s*([^\s：:]{1,6})\s*[：:]\s*(.+?)\s*$/);
+      if (!m) return;
+      var k = m[1].replace(/\s+/g, "");
+      var v = m[2].trim();
+      if (!v || v.length > 20) return;
+      if (/^(学校|校区)$/.test(k)) out.school = v;
+      else if (/^班级$/.test(k)) out.klass = v;
+      else if (/^(班主任|任课教师|教师|老师)$/.test(k)) out.head = v;
+    });
+    return out;
+  }
+
+  function looksLikeName(s) {
+    if (!s || s.length > 12) return false;
+    if (ROSTER_HEADER.test(s)) return false;
+    if (/^[\d\s.\-]+$/.test(s)) return false;
+    /* 「张老师 / 李老师」这种是称呼不是学生。真有人名字最后一个字是「师」
+       也只会是「王师」这类两个字的名字，不会以「老师」结尾。 */
+    if (s.length <= 6 && /(老师|教师)$/.test(s)) return false;
+    return true;
+  }
+
+  function extractNames(text) {
+    var out = [];
+    String(text == null ? "" : text).split(/[\r\n]+/).forEach(function (line) {
+      /* 字段行整行跳过，它的值已经交给 metaFromText 了 */
+      if (META_LINE.test(line)) return;
+      /* 带 tab 就是表格行：一行里可能并排放着序号、姓名、性别，
+         逐个单元格判，不像人名的直接丢。 */
+      var cells = line.indexOf("\t") >= 0 ? line.split("\t") : [line];
+      cells.forEach(function (cell) {
+        String(cell).split(/[、,，;；]+/).forEach(function (raw) {
+          var name = stripLeadingNumber(raw).text.trim();
+          if (!looksLikeName(name)) return;
+          /* 不去重：同一个班真可能有两个同名学生，合并掉就等于
+             凭空少一个人，而且核对岗位表时会认错人。 */
+          out.push(name);
+        });
+      });
+    });
+    return out;
+  }
+
+  /* ---------- 名单：一条路，一次确认 ----------
+
+     2026-11-23 第二轮真机反馈之后的第二次改法。原来这一页是「一个大文本框 +
+     保存名单」＝整份重写：老师想加三个转来的学生，也得把 45 个名字完整抄一遍，
+     抄错一个就等于把人转走了。旁边那个「恢复成班级数据里的名单」是这种模型的
+     补丁——它的存在恰好说明入口模型不对。
+
+     现在：列表直接可点（增 / 删 / 全选），改动只落在草稿里，点保存或下一步时
+     弹一次框，把「加了谁、删了谁、人数怎么变、删的人牵动几个组」写清楚。
+     不另设「二次确认」「撤销」这些入口：框里说的就是后果，不是「真的要删吗」。
+
+     几条定死的规则（不定死，后面一定会乱）：
+       ① 姓名是唯一键。名单里不允许两条同名——分组、岗位人员、临时调课、
+          大屏显示全按姓名索引，存两条同名，后半段全链路都分不清谁是谁。
+          重复输入即合并；真有同名学生，请老师写成「张伟A / 张伟B」。
+       ② 比较看人，不看顺序。同一批人换个顺序＝没变：不写库、不重排、不弹框。
+       ③ 新加的人一律排在末尾，原有顺序不动（顺序≈学号/座位）。
+       ④ 本机这份是权威。班级数据只在本机还没有名单时当初值，之后不再覆盖；
+          「名单是空的」和「还没有名单」是两件事，前者照存空数组。 */
+
+  /* 名单的全部条目，含已停用的（转走的学生）。
+     停用的也得列出来：藏起来就会出现「名单 48 人、换人只显示 45」这种
+     对不上的账，而老师没法在界面上修。 */
+  function rosterAll() {
+    var d = null;
+    var cfg = root.Store && root.Store.config ? root.Store.config() : null;
+    if (cfg && cfg.students !== undefined && cfg.students !== null) d = cfg.students;
+    else d = root.RHYTHM_DATA && root.RHYTHM_DATA.students;
     var list = [];
     if (Array.isArray(d)) list = d;
     else if (d && Array.isArray(d.students)) list = d.students;
-    var out = [];
+
+    var out = [], seen = {};
     list.forEach(function (s) {
-      if (!s) return;
-      if (typeof s === "string") { out.push(s); return; }
-      if (s.active === false) return;
-      if (s.name) out.push(tidy(s.name));
+      if (s == null) return;
+      var o;
+      if (typeof s === "string" || typeof s === "number") {
+        o = { name: tidy(String(s)), active: true };
+      } else {
+        /* 走 nameOf 而不是 tidy：tidy 会把对象 String() 成 "[object Object]"，
+           这串字再进核对流程就成了一个假的「未找到的学生」。 */
+        o = { name: nameOf(s.name), active: s.active !== false };
+        if (s.id != null && String(s.id) !== "") o.id = String(s.id);
+        if (s.alias) o.alias = s.alias;
+      }
+      if (!o.name || o.name === "[object Object]") return;
+      if (seen[o.name]) return;      /* 规则 ① */
+      seen[o.name] = 1;
+      out.push(o);
     });
-    return out.filter(function (n) { return n; });
+    return out;
   }
 
-  /* 把「一行一个姓名」写进本机配置。原来的 id / alias 尽量保留；
-     新补的姓名只用于核对，不带学籍信息，也绝不进 roles.json。 */
-  function saveRoster(text) {
-    var src = [];
-    var d = root.RHYTHM_DATA && root.RHYTHM_DATA.students;
-    if (Array.isArray(d)) src = d;
-    else if (d && Array.isArray(d.students)) src = d.students;
-    var byName = {};
-    src.forEach(function (s) {
-      if (s && typeof s === "object" && s.name) byName[tidy(s.name)] = s;
+  /* 老师正在改的那一份。null = 还没动过，显示当前名单；
+     空数组是合法草稿（他把人都删了），所以不能用 [] 表示「没动过」。 */
+  function rosterWorking() {
+    var src = state.rosterDraft != null ? state.rosterDraft : rosterAll();
+    return src.map(function (s) {
+      return { name: s.name, active: s.active !== false };
     });
+  }
 
-    var list = [];
-    String(text == null ? "" : text).split(/[\r\n、,，;；]+/).forEach(function (raw) {
-      var name = stripLeadingNumber(raw).text;
-      if (!name || /^\d+$/.test(name)) return;
-      var keep = byName[name];
-      list.push(keep
-        ? { id: keep.id, name: name, active: true, alias: keep.alias }
-        : { name: name, active: true });
+  function rosterSetDraft(list) {
+    state.rosterDraft = list.map(function (s) {
+      return { name: s.name, active: s.active !== false };
     });
-    if (!list.length) return { ok: false, why: "名单里至少要留一个姓名。" };
-    root.Store.patchConfig({ students: list });
-    return { ok: true, n: list.length };
+    saveDraft();
+  }
+
+  /* 姓名合并：重复的只留第一次出现的那条（顺序由老师给的那份决定）。 */
+  function mergeNames(names) {
+    var out = [], dup = [], seen = {};
+    (names || []).forEach(function (n) {
+      var nm = tidy(n);
+      if (!nm) return;
+      if (seen[nm]) { if (dup.indexOf(nm) < 0) dup.push(nm); return; }
+      seen[nm] = 1;
+      out.push(nm);
+    });
+    return { names: out, dup: dup };
+  }
+
+  /* 草稿和现状差在哪儿。只比人，不比顺序（规则 ②）。 */
+  function rosterDiff(next) {
+    var cur = rosterAll();
+    var curNames = cur.map(function (s) { return s.name; });
+    var nextNames = (next || []).map(function (s) { return s.name; });
+    var curSet = {}, nextSet = {};
+    curNames.forEach(function (n) { curSet[n] = 1; });
+    nextNames.forEach(function (n) { nextSet[n] = 1; });
+    var added = nextNames.filter(function (n) { return !curSet[n]; });
+    var removed = curNames.filter(function (n) { return !nextSet[n]; });
+    return {
+      added: added,
+      removed: removed,
+      changed: !!(added.length || removed.length),
+      orderOnly: !added.length && !removed.length
+                 && curNames.join("\u0001") !== nextNames.join("\u0001")
+    };
+  }
+
+  /* 这几个姓名在「排班」里被引用了几次：岗位人员 / 岗位分组 / 人群组 /
+     当天临时调整。删名单本身可撤销（名字加回来，组就自动对上了），
+     清掉分组不可撤销——所以要不要清，得老师自己勾，系统不替他决定。 */
+  function rosterRefsOf(names) {
+    var hit = {}, hitList = [];
+    (names || []).forEach(function (n) { if (n) { hit[n] = 1; hitList.push(n); } });
+    var out = { roles: [], groups: [], days: 0, people: hitList };
+    if (!hitList.length) return out;
+    var c = cfg();
+    var doc = c.roles || {};
+    (doc.roles || []).forEach(function (r) {
+      if (!r) return;
+      var n = 0;
+      var pl = localStore().peopleList ? localStore().peopleList(r.people) : (r.people || []);
+      pl.forEach(function (x) { if (hit[x]) n++; });
+      if (r.peopleMap && typeof r.peopleMap === "object") {
+        Object.keys(r.peopleMap).forEach(function (k) {
+          var v = localStore().personNameOf ? localStore().personNameOf(r.peopleMap[k]) : r.peopleMap[k];
+          if (hit[v]) n++;
+        });
+      }
+      if (r.groups && typeof r.groups === "object") {
+        Object.keys(r.groups).forEach(function (k) {
+          var m = (r.groups[k] || []).filter(function (x) { return hit[x]; }).length;
+          if (m) out.groups.push({ where: (r.name || k) + " · " + k, n: m });
+        });
+      }
+      (Array.isArray(r.substitute) ? r.substitute : []).forEach(function (x) {
+        var nm = x && typeof x === "object" ? x.name : x;
+        if (hit[localStore().personNameOf ? localStore().personNameOf(nm) : nm]) n++;
+      });
+      if (n) out.roles.push({ id: r.id, name: r.name || "(未命名岗位)", n: n });
+    });
+    (c.peopleGroups || []).forEach(function (g) {
+      if (!g) return;
+      var m = (g.names || []).filter(function (x) { return hit[x]; }).length;
+      if (m) out.groups.push({ where: "分组「" + (g.name || "未命名") + "」", n: m });
+    });
+    var ov = localStore().allOverrides ? localStore().allOverrides() : {};
+    Object.keys(ov).forEach(function (k) {
+      var o = ov[k] || {}, any = 0;
+      if (o.roles && typeof o.roles === "object") {
+        Object.keys(o.roles).forEach(function (id) {
+          var r = o.roles[id];
+          if (!r || !Array.isArray(r.people)) return;
+          r.people.forEach(function (x) { if (hit[x]) any++; });
+        });
+      }
+      if (any) out.days++;
+    });
+    return out;
+  }
+
+  /* 把「老师看到的这份名单」写进本机配置。空数组也照存（规则 ④）。 */
+  function applyRosterList(list) {
+    var keep = {};
+    rosterAll().forEach(function (s) { keep[s.name] = s; });
+    var out = list.map(function (s) {
+      var old = keep[s.name];
+      var o = { name: s.name, active: s.active !== false };
+      /* 名字没变就把学号/别名留着；新加的人只带姓名，不带任何学籍信息 */
+      if (old && old.id) o.id = old.id;
+      if (old && old.alias) o.alias = old.alias;
+      return o;
+    });
+    root.Store.patchConfig({ students: out });
+    return { ok: true, n: out.length };
+  }
+
+  /* 名字多了截断显示：框里塞 45 个名字没人看得完，看前几个就够判断了。 */
+  function shortList(names, max) {
+    var n = names || [];
+    var lim = max || 6;
+    if (!n.length) return "";
+    if (n.length <= lim) return n.join("、");
+    return n.slice(0, lim).join("、") + " 等 " + n.length + " 人";
+  }
+
+  /* 只做一件事的弹框：把改动摆出来，让老师点一次。
+     不做「真的要删吗」那种二次确认——框里写的必须是后果，不是重复一遍问题。 */
+  function modal(opts) {
+    var wrap = el("div", "setup-modal");
+    var card = el("div", "setup-modal-card");
+    card.appendChild(el("h4", "setup-modal-h", opts.title || ""));
+    (opts.lines || []).forEach(function (ln) {
+      if (!ln || !ln.text) return;
+      card.appendChild(el("p", "setup-modal-line setup-modal-" + (ln.k || "info"), ln.text));
+    });
+    var checked = false;
+    if (opts.check) {
+      var lab = el("label", "setup-modal-check");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.addEventListener("change", function () { checked = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", "", opts.check.label));
+      card.appendChild(lab);
+      if (opts.check.note) card.appendChild(el("p", "setup-modal-note", opts.check.note));
+    }
+    var bar = el("div", "setup-modal-bar");
+    (opts.choices || []).forEach(function (ch) {
+      var b = el("button", "setup-btn " + (ch.primary ? "primary" : "ghost"), ch.label);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        close();
+        if (ch.act) ch.act(checked);
+      });
+      bar.appendChild(b);
+    });
+    card.appendChild(bar);
+    wrap.appendChild(card);
+    box.appendChild(wrap);
+    function close() {
+      /* 优先 Element.remove()：老一体机的 Chromium 也支持，
+         比 parentNode.removeChild 少一次判空（测试桩也只实现了 remove）。 */
+      if (typeof wrap.remove === "function") { wrap.remove(); return; }
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+    return { close: close };
+  }
+
+  /* 提交名单：没变就直接过；变了就弹框，说清 +N / −M / 人数，删的人牵动几个组。 */
+  function commitRoster(after) {
+    var next = rosterWorking();
+    var d = rosterDiff(next);
+    if (!d.changed) {
+      state.rosterDraft = null;
+      state.rosterPick = [];
+      state.rosterFlash = d.orderOnly
+        ? "名单没变，只是顺序不同——按原来的顺序用。"
+        : "名单没变。";
+      saveDraft();
+      render();
+      if (after) after();
+      return true;
+    }
+
+    var refs = rosterRefsOf(d.removed);
+    var hitRoles = refs.roles.filter(function (r) { return r.n; });
+    var lines = [];
+    if (d.added.length) {
+      lines.push({ k: "add", text: "加上 " + d.added.length + " 人：" + shortList(d.added) });
+    }
+    if (d.removed.length) {
+      lines.push({ k: "del", text: "删掉 " + d.removed.length + " 人：" + shortList(d.removed) });
+    }
+    lines.push({ k: "info", text: rosterAll().length + " 人 → " + next.length + " 人" });
+
+    var used = hitRoles.length;
+    var check = null;
+    if (used) {
+      var where = hitRoles.map(function (r) { return r.name; }).slice(0, 4).join("、");
+      check = {
+        label: "同时把他们从岗位和分组里清掉（" + used + " 个岗位/组）",
+        note: "不勾：这些岗位留着原样，换人时会标「缺 N」，名字加回来就自动对上。"
+              + "勾上：直接从「" + where + (used > 4 ? " 等" : "") + "」里删掉，删了加回名字也回不到原来的位置。"
+      };
+    }
+
+    var saveOne = function (prune) {
+      var list = next;
+      applyRosterList(list);
+      if (prune && d.removed.length && root.Store.prunePeople) {
+        root.Store.prunePeople(d.removed);
+      }
+      state.rosterDraft = null;
+      state.rosterPick = [];
+      state.rosterFlash = "已保存 " + list.length + " 人。"
+        + (prune ? "相关岗位和分组里也一并清掉了。" : "");
+      saveDraft();
+      render();
+      if (after) after();
+    };
+
+    /* 取消在左、确定在右；勾选项只影响确定那一下。 */
+    modal({
+      title: "确认一下这份名单",
+      lines: lines,
+      check: check,
+      choices: [{ label: "先不改" }, { label: "确定保存", primary: true, act: saveOne }]
+    });
+    return false;
+  }
+
+  /* 导入一批名字。规则：先对比，再决定要不要问老师。
+     表里盖住了现有全部人 → 只是补人，直接并入，不打扰；
+     否则（有人不在表里）→ 可能是「补几个」也可能是「换一整班」，
+     这两种后果差 45 个人，必须让老师看一眼再定。 */
+  /* 导入前先算清楚：这次是「只补人」还是「表比名单少」。
+     direct＝表里盖住了现有全部人（有增无减），并进去信息无损，不用问；
+     否则可能是「补几个」也可能是「换一整班」，两种后果差几十个人，
+     必须把差异摆出来让老师定——这就是「先对比，再决策」。 */
+  function rosterImportPlan(picked, list) {
+    var curNames = (list || []).map(function (s) { return s.name; });
+    var curSet = {}, pickSet = {};
+    curNames.forEach(function (n) { curSet[n] = 1; });
+    picked.forEach(function (n) { pickSet[n] = 1; });
+    var extra = [];
+    picked.forEach(function (n) { if (!curSet[n] && extra.indexOf(n) < 0) extra.push(n); });
+    var missing = curNames.filter(function (n) { return !pickSet[n]; });
+    return {
+      extra: extra,
+      missing: missing,
+      direct: !missing.length,
+      curCount: curNames.length,
+      pickCount: picked.length
+    };
+  }
+
+  function importNames(picked, sourceLabel) {
+    var list = rosterWorking();
+    var plan = rosterImportPlan(picked, list);
+    var extra = plan.extra;
+    var missing = plan.missing;
+    var label = sourceLabel || "这份表";
+
+    if (plan.direct) {
+      if (!extra.length) {
+        state.rosterFlash = "「" + label + "」里的人名单里都有，没有新增。";
+        saveDraft();
+        render();
+        return;
+      }
+      rosterSetDraft(list.concat(extra.map(function (n) { return { name: n, active: true }; })));
+      state.rosterFlash = "从「" + label + "」加入 " + extra.length + " 人。点「保存名单」才算数。";
+      saveDraft();
+      render();
+      return;
+    }
+
+    var curCount = plan.curCount;
+    modal({
+      title: "这份表和现在的名单不一样",
+      lines: [
+        { k: "info", text: "表里 " + plan.pickCount + " 人；名单里现在 " + curCount + " 人。" },
+        { k: "add", text: "只有表里有的 " + extra.length + " 人"
+                         + (extra.length ? "：" + shortList(extra) : "") },
+        { k: "del", text: "表里没有、名单里有的 " + missing.length + " 人"
+                         + (missing.length ? "：" + shortList(missing) : "") }
+      ],
+      choices: [
+        { label: "先不导入" },
+        {
+          label: "并进去（" + curCount + " → " + (curCount + extra.length) + "）",
+          primary: true,
+          act: function () {
+            rosterSetDraft(list.concat(extra.map(function (n) { return { name: n, active: true }; })));
+            state.rosterFlash = "从「" + label + "」加入 " + extra.length + " 人。点「保存名单」才算数。";
+            saveDraft();
+            render();
+          }
+        },
+        {
+          label: "换成导入的 " + plan.pickCount + " 人",
+          act: function () {
+            rosterSetDraft(picked.map(function (n) { return { name: n, active: true }; }));
+            state.rosterFlash = "已换成「" + label + "」里的 " + plan.pickCount + " 人。点「保存名单」才算数。";
+            saveDraft();
+            render();
+          }
+        }
+      ]
+    });
+  }
+
+  /* 整份替换（内部用）：导入面板与测试走它，界面上的增删不直接调。
+     重复姓名按规则 ① 合并，并把合并掉的名字报回去。 */
+  function saveRoster(text) {
+    var m = mergeNames(extractNames(text));
+    if (!m.names.length) return { ok: false, why: "至少要有一个姓名。" };
+    var r = applyRosterList(m.names.map(function (n) { return { name: n, active: true }; }));
+    return { ok: true, n: r.n, merged: m.dup };
   }
 
   function decodeEntities(s) {
@@ -314,10 +755,6 @@
     return c;
   }
 
-  function formatLabel(f) {
-    return { html: "Word / Excel 表格", markdown: "Markdown 表格", csv: "CSV", tsv: "TSV", json: "JSON", text: "纯文本" }[f] || "文本";
-  }
-
   function htmlRows(text) {
     var out = [];
     var tr = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
@@ -393,14 +830,17 @@
       return arr.map(function (it) {
         if (typeof it === "string") return [it, "", ""];
         if (!it || typeof it !== "object") return [];
-        var name = it.name || it["岗位"] || it["名称"] || it.role || it["项目"] || it.title || "";
-        var duty = it.duty || it["职责"] || it["内容"] || it.desc || "";
+        var name = nameOf(it.name || it["岗位"] || it["名称"] || it.role || it["项目"] || it.title);
+        var duty = nameOf(it.duty || it["职责"] || it["内容"] || it.desc);
         var people = it.people || it["人员"] || it["负责人"] || it["姓名"] || it.members;
         if (people == null && it.peopleMap) people = Object.keys(it.peopleMap).map(function (k) { return it.peopleMap[k]; });
         if (people == null && it.groups) people = Object.keys(it.groups).map(function (k) { return it.groups[k]; });
-        if (Array.isArray(people)) people = people.join("、");
-        return [String(name == null ? "" : name), String(duty == null ? "" : duty),
-                String(people == null ? "" : people)];
+        /* 数组元素可能是对象（[{name:"张三"}]）：逐个取名字再拼，
+           直接 join 会得到一串 [object Object]。 */
+        if (Array.isArray(people)) {
+          people = people.map(nameOf).filter(function (n) { return !!n; }).join("、");
+        }
+        return [name, duty, nameOf(people)];
       }).filter(function (r) { return r.length && tidy(r[0]); });
     }
     var out = [];
@@ -454,7 +894,7 @@
 
   async function inflateBytes(bytes) {
     if (typeof DecompressionStream === "undefined") {
-      throw new Error("这个浏览器不支持直接解压，请在 Word / Excel 里复制表格后粘贴");
+      throw new Error("这里解不开这个文件，请在 Word / Excel 里复制表格后粘贴");
     }
     var ds = new DecompressionStream("deflate-raw");
     var stream = new Blob([bytes]).stream().pipeThrough(ds);
@@ -821,8 +1261,62 @@
     return out;
   }
 
-  /* 只认「周一…周五」列和「第 N 节」行；格子里第一段是科目，其余是任课老师。 */
-  function gridFromRows(rows) {
+  /* 一个格子里可能挤着科目和任课老师，写法五花八门：
+       「语文 王老师」「语文/王老师」「王老师 语文」
+       「语文\n王老师」（Excel 单元格内换行）
+       「语文王老师」（富文本被拼接、中间没有分隔符）
+     以前只按空白切、且认定第一段是科目：碰到「语文王老师」就把整串当科目，
+     下拉里多出一个假科目、还带不出老师；碰到「王老师 语文」就把老师当科目。
+     现在不猜位置，而是认内容：能认出科目的段是科目，剩下的才是老师。
+     「认识哪些科目」由 Subjects 一份词典决定（setup / edit 共用），
+     课表里已经出现过的本校叫法也会临时登记进去。 */
+  function splitSubjectTeacher(raw, pool) {
+    var s = tidy(raw);
+    if (!s) return { subject: "", teacher: "" };
+    if (/^[—\-－–~]+$/.test(s)) return { subject: "", teacher: "" };
+    var Sub = root.Subjects;
+    var extra = pool || [];
+    if (!Sub) return { subject: s, teacher: "" };
+
+    function isSubj(x) { return Sub.isSubject(x, extra); }
+
+    var parts = s.split(/[\s\/／、|｜]+/).filter(function (x) { return !!x; });
+
+    if (parts.length > 1) {
+      var subjects = parts.filter(isSubj);
+      if (subjects.length) {
+        var teachers = parts.filter(function (p) { return !isSubj(p); });
+        return {
+          subject: subjects.join("/"),
+          /* 老师之间保留原来的「/」写法：课表里「孙丽（双周）/李强」是两个人 */
+          teacher: teachers.join("/")
+        };
+      }
+      /* 一段科目都认不出：可能是被空格拆开的同一个科目名（「语 文」），
+         合起来正好是已知科目就合回去，别把一个科目拆成科目+老师 */
+      var joined = parts.join("");
+      if (Sub.isSubject(joined, extra)) return { subject: joined, teacher: "" };
+      /* 还是认不出：按旧规矩，第一段当科目、其余当老师，
+         但第一段本身像人名（「王老师 语文」）时不能这么切 */
+      if (!/[\u4e00-\u9fa5]{1,4}老师$/.test(parts[0])) {
+        return { subject: parts[0], teacher: parts.slice(1).join("/") };
+      }
+      return { subject: s, teacher: "" };
+    }
+
+    /* 单段粘连：先用已知科目名认前缀（「语文王老师」→ 语文 + 王老师） */
+    var pre = Sub.prefixOf(s, extra);
+    if (pre && pre.length < s.length) {
+      return { subject: pre, teacher: s.slice(pre.length).replace(/^[\s\/／·]+/, "") };
+    }
+    /* 老师写在前面（「王老师语文」） */
+    var m2 = /^([\u4e00-\u9fa5]{1,4}老师)(.+)$/.exec(s);
+    if (m2 && m2[2]) return { subject: m2[2], teacher: m2[1] };
+
+    return { subject: s, teacher: "" };
+  }
+
+  function gridFromRows(rows, pool) {
     var weekCols = {}, headerAt = -1;
     rows.forEach(function (cells, ri) {
       if (headerAt >= 0) return;
@@ -853,12 +1347,12 @@
       var shift = labelCol + 1 - firstWeekCol;
       [1, 2, 3, 4, 5].forEach(function (w) {
         var idx = weekCols[w];
-        var text = idx === undefined ? "" : tidy(cells[idx + shift] || "");
-        if (!text || /^[—\-－–~]+$/.test(text)) return;
-        var bits = text.split(/\s+/);
-        var e = { weekday: w, periodNo: p, subject: bits[0] };
+        var text = idx === undefined ? "" : (cells[idx + shift] || "");
+        var st = splitSubjectTeacher(text, pool);
+        if (!st.subject) return;
+        var e = { weekday: w, periodNo: p, subject: st.subject };
         /* 任课老师只跟着这格走，不按老师身份推科目；轮流的两位老师原样留着。 */
-        if (bits.length > 1) e.teacher = bits.slice(1).join(" ");
+        if (st.teacher) e.teacher = st.teacher;
         entries.push(e);
       });
     }
@@ -1053,7 +1547,7 @@
     var rows = [];
     if (format === "json") {
       try { rows = rowsFromCells(jsonRows(JSON.parse(t)), roster); }
-      catch (e) { warnings.push("JSON 读不出来，按纯文本处理"); format = "text"; }
+      catch (e) { warnings.push("这段不像表格，按纯文本处理"); format = "text"; }
     } else if (format === "html") {
       rows = rowsFromCells(htmlRows(src), roster);
     } else if (format === "markdown") {
@@ -1086,58 +1580,113 @@
   /* 只把选中的行并进草稿：命中现有岗位只改名称/职责，
      其余字段（人员、频率、轮换、顺序）整对象保留；
      新岗位一律 freq=unset——表上没写频率，不猜（PLAN 2.10）。 */
+  /* 这一行点了名、并且能在本班名册里对上的那些人。
+     typo 必须老师点过「采用」才算——猜出来的名字不能直接写进屏。 */
+  function rowPeople(row) {
+    var out = [];
+    ((row && row.people) || []).forEach(function (p) {
+      var n = "";
+      if (p.state === "exact") n = p.resolved || p.name;
+      else if (p.state === "typo" && p.accepted) n = p.suggestion || p.resolved;
+      if (n && out.indexOf(n) < 0) out.push(n);
+    });
+    return out;
+  }
+
+  /* 把岗位表并成草稿里的岗位清单。
+     语义是「这份表就是本班的岗位」，不是「在原有清单上补几条」：
+     以前是后者，于是老师上传了自己的表，包里的来源班岗位（路队长、
+     节能小队长……）照样留在屏上，岗位名称和数量都不听老师的
+     （2026-11-25 反馈：岗位名称不能写死）。
+     对得上的旧岗位（同名或 id 命中）沿用它的显示时间、轮换方式、顺序，
+     只把名称、职责、人员换成表里的——这样屏上表现不会因为一次上传而变样。
+     对不上的作为新岗位加入；新岗位没有显示时间，先在草稿里存着，
+     由老师到编辑模式里定（PLAN 2.10：表上没写的时间，不猜）。 */
   function mergeRoleImport(roleSet, rows) {
-    var out = roleSet && Array.isArray(roleSet.roles) ? clone(roleSet) : { roles: [] };
-    if (!Array.isArray(out.roles)) out.roles = [];
+    var base = roleSet && Array.isArray(roleSet.roles) ? clone(roleSet) : { roles: [] };
+    if (!Array.isArray(base.roles)) base.roles = [];
+
+    var picked = (rows || []).filter(function (row) {
+      return row && row.selected !== false && row.applied !== true && tidy(row.name);
+    });
+
+    /* 一行都没选（或全并过了）：原样退回，绝不能把清单清空——
+       「没有改动」和「把岗位全删了」是两件事。 */
+    if (!picked.length) {
+      return { roles: base, updated: 0, added: 0, skipped: (rows || []).length,
+               peopleUpdated: 0, removed: 0, noFreq: 0 };
+    }
 
     var ids = {};
-    out.roles.forEach(function (r) { ids[r.id] = 1; });
-    var maxOrder = 0;
-    out.roles.forEach(function (r) { if (+r.order > maxOrder) maxOrder = +r.order; });
+    base.roles.forEach(function (r) { ids[r.id] = 1; });
+    var order = 0;
+    base.roles.forEach(function (r) { if (+r.order > order) order = +r.order; });
 
-    var stats = { updated: 0, added: 0, skipped: 0 };
-    (rows || []).forEach(function (row) {
-      if (!row || row.selected === false || row.applied === true) { stats.skipped++; return; }
+    var stats = { updated: 0, added: 0, skipped: (rows || []).length - picked.length,
+                  peopleUpdated: 0, removed: 0, noFreq: 0 };
+    var used = {};
+    var next = [];
+
+    picked.forEach(function (row) {
       var name = tidy(row.name);
-      if (!name) { stats.skipped++; return; }
-
       var hit = null;
       if (row.targetId) {
-        out.roles.forEach(function (r) { if (!hit && r.id === row.targetId) hit = r; });
+        base.roles.forEach(function (r) { if (!hit && r.id === row.targetId) hit = r; });
       }
+      if (!hit) {
+        base.roles.forEach(function (r) { if (!hit && !used[r.id] && tidy(r.name) === name) hit = r; });
+      }
+
+      var people = rowPeople(row);
+
       if (hit) {
+        used[hit.id] = 1;
         hit.name = name;
         if (tidy(row.duty)) hit.duty = tidy(row.duty);
+        /* 表里点了名，就以表为准。以前这里人员「原样保留」，而包里的
+           岗位带着来源班的人名，于是屏上值日的还是「孙星野、孔子墨」。
+           mode 一并钉成 fixed：原来是 A/B 组轮换的岗位，不钉就会继续
+           按 groups 出人，people 写了也看不见；groups / peopleMap 数据
+           都留着，老师切回轮流就能原样用。
+           表里没写负责人（或一个都没对上名册）时不动 people。 */
+        if (people.length) {
+          hit.people = people;
+          hit.mode = "fixed";
+          stats.peopleUpdated++;
+        }
+        next.push(hit);
         stats.updated++;
         return;
       }
 
-      var people = [];
-      (row.people || []).forEach(function (p) {
-        var n = "";
-        if (p.state === "exact") n = p.resolved || p.name;
-        else if (p.state === "typo" && p.accepted) n = p.suggestion || p.resolved;
-        if (n && people.indexOf(n) < 0) people.push(n);
-      });
-
       var k = 1, id = "";
       do { id = "imp" + k; k++; } while (ids[id]);
       ids[id] = 1;
-      maxOrder += 10;
-      out.roles.push({
+      order += 10;
+      next.push({
         id: id, name: name, duty: tidy(row.duty),
         freq: { kind: "unset" }, people: people,
-        order: maxOrder, assign: "fixed", grp: null
+        order: order, assign: "fixed", grp: null
       });
       stats.added++;
+      stats.noFreq++;
     });
-    return { roles: out, updated: stats.updated, added: stats.added, skipped: stats.skipped };
+
+    /* 表里没有的旧岗位不再保留：它们是来源班的清单，不是这个班的。 */
+    base.roles.forEach(function (r) { if (!used[r.id]) stats.removed++; });
+    base.roles = next;
+    return { roles: base, updated: stats.updated, added: stats.added,
+             skipped: stats.skipped, peopleUpdated: stats.peopleUpdated,
+             removed: stats.removed, noFreq: stats.noFreq };
   }
 
   /* ---------- 草稿：中途关掉不用重填 ---------- */
   function saveDraft() {
     if (!state) return;
     state.ts = Date.now();
+    /* 存步骤的 id，不存序号：加一步或调一次顺序，老师上次停的地方
+       还在原来那一步，而不是被带到隔壁。 */
+    state.stepId = (STEPS[state.step] || STEPS[0]).id;
     try { root.localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
 
@@ -1188,8 +1737,12 @@
       importHtml: "",
       importRows: [],
       importFlash: "",
-      rosterOk: false,
-      rosterEdit: false,
+      /* null = 老师还没动过名单，页面显示当前名单；
+         有数组 = 改了还没保存（草稿）。空数组是合法草稿（他把人都删了），
+         所以不能用 [] 表示「没动过」。 */
+      rosterDraft: null,
+      rosterPick: [],
+      rosterFlash: "",
       timeText: "",
       timeRows: [],
       timeFlash: "",
@@ -1212,7 +1765,7 @@
     var cur = ((c.schedule || {}).entries || []).filter(function (e) { return e.subject; });
     var draft = (state.entries || []).filter(function (e) { return e.subject; });
     if (!same(cur, draft)) return false;
-    /* 第四步改的文案/岗位还没写回去，也不能算“已生效”，
+    /* 最后一步改的文案/岗位还没写回去，也不能算“已生效”，
        否则右下角给一个「完成」，一关就把改动丢了。 */
     if (Object.keys(buildTextPatch(state.texts, state.textsBase)).length) return false;
     return same(c.roles, state.roles);
@@ -1233,14 +1786,28 @@
     if (!("importHtml" in s)) s.importHtml = "";
     if (!("importRows" in s)) s.importRows = [];
     if (!("importFlash" in s)) s.importFlash = "";
-    if (!("rosterOk" in s)) s.rosterOk = false;
-    if (!("rosterEdit" in s)) s.rosterEdit = false;
+    /* 老草稿存的是整段文本（rosterText），换成列表；不再需要那个字段。 */
+    if (!Array.isArray(s.rosterDraft)) {
+      s.rosterDraft = typeof s.rosterText === "string"
+        ? mergeNames(extractNames(s.rosterText)).names.map(function (n) {
+            return { name: n, active: true };
+          })
+        : null;
+    }
+    delete s.rosterText;
+    if (!Array.isArray(s.rosterPick)) s.rosterPick = [];
+    if (!("rosterFlash" in s)) s.rosterFlash = "";
     if (!("timeText" in s)) s.timeText = "";
     if (!("timeRows" in s)) s.timeRows = [];
     if (!("timeFlash" in s)) s.timeFlash = "";
     if (!("gridText" in s)) s.gridText = "";
     if (!("gridRows" in s)) s.gridRows = [];
     if (!("gridFlash" in s)) s.gridFlash = "";
+    /* 草稿里存的是步骤 id（老草稿存的是序号）。按 id 还原，
+       同时把序号夹回合法范围——老的 step=3 在加了一步之后不再等于「最后一页」。 */
+    if (s.stepId) s.step = stepIndexOf(s.stepId);
+    if (typeof s.step !== "number" || s.step < 0 || s.step > lastStep()) s.step = 0;
+    delete s.stepId;
     return s;
   }
 
@@ -1254,21 +1821,40 @@
 
   /* ---------- 校验 ---------- */
   /* 首尾必须相接：留缝会在屏上变成"没有安排的时段"，
-     引擎只能跳过，老师却以为那段时间还在上课。 */
+     引擎只能跳过，老师却以为那段时间还在上课。
+     比较分钟数而不是字符串——"9:50" 和 "09:50" 是同一个时间；
+     报错把两段的时间带上，老师一眼看到差在哪（真机反馈 2026-11-19 ②）。 */
   function blockErrors(blocks) {
     var bad = {};
     var prev = null;
     (blocks || state.blocks || []).forEach(function (b, i) {
       if (!b.start || !b.end || b.start >= b.end) bad[i] = "结束要晚于开始";
-      else if (prev && b.start !== prev) bad[i] = "和上一段之间有空隙或重叠";
+      else if (prev && hmMin(b.start) !== hmMin(prev)) {
+        bad[i] = "和上一段没接上（上一段到 " + prev + "，这一段从 " + b.start + " 开始）";
+      }
       prev = b.end;
     });
     return bad;
   }
 
   /* ---------- 渲染 ---------- */
+  /* 这一页是整块重建的（box.innerHTML = ""），重建后 .setup-body 的
+     scrollTop 天然归 0。岗位表那一步内容多，老师在中间点一下勾选、
+     点一下「全不选」，眼前就跳回最上面，得自己再滚回来——触摸屏上
+     等于没法连续操作（2026-11-25 真机反馈）。
+     名单页早就用「就地更新、不整页重画」躲过去了，这里改不了那么细：
+     重建时把滚动位置和展开的折叠区记下来，重建完原样放回去。 */
   function render() {
     if (!box) return;
+    var old = box.querySelector(".setup-body");
+    var keepTop = old ? old.scrollTop : 0;
+    var keepOpen = [];
+    if (old) {
+      Array.prototype.forEach.call(old.querySelectorAll("details.setup-text-sec"), function (d, i) {
+        if (d.open) keepOpen.push(i);
+      });
+    }
+
     box.innerHTML = "";
     var panel = el("div", "setup-panel");
 
@@ -1285,23 +1871,31 @@
     panel.appendChild(steps());
 
     var body = el("div", "setup-body");
-    body.appendChild(state.step === 0 ? pageClass()
-      : state.step === 1 ? pageTime()
-      : state.step === 2 ? pageGrid()
-      : pageDone());
+    var cur = STEPS[state.step] || STEPS[0];
+    body.appendChild(cur.render());
     panel.appendChild(body);
 
     panel.appendChild(foot());
     box.appendChild(panel);
+
+    /* 位置必须在挂进文档之后再还原：没挂载的元素没有布局，
+       这时候写 scrollTop 等于没写（实测会老老实实停在 0）。
+       折叠区先恢复展开态，再放滚动位置——展开会让内容变长。 */
+    if (keepOpen.length) {
+      Array.prototype.forEach.call(body.querySelectorAll("details.setup-text-sec"), function (d, i) {
+        if (keepOpen.indexOf(i) >= 0) d.setAttribute("open", "");
+      });
+    }
+    if (keepTop) body.scrollTop = keepTop;
   }
 
   function steps() {
     var wrap = el("div", "setup-steps");
-    STEP_NAMES.forEach(function (name, i) {
+    STEPS.forEach(function (step, i) {
       if (i) wrap.appendChild(el("i"));
       var s = el("div", "setup-step" + (i === state.step ? " on" : (i < state.step ? " done" : "")));
       s.appendChild(el("b", null, String(i + 1)));
-      s.appendChild(el("span", null, name));
+      s.appendChild(el("span", null, step.name));
       wrap.appendChild(s);
     });
     return wrap;
@@ -1319,22 +1913,255 @@
     return row;
   }
 
+  /* 第一步只留四个格子。
+     2026-11-24 删掉了这里原来的「以前用网页版（0.3.x）？导出成 JSON 再导进来」
+     一整块：它把版本号和技术词汇摆在老师第一眼看到的地方，而它做的事
+     （从文件导入一份设置）末页「换电脑时用 → 从文件导入」本来就有，
+     同一个能力写两处、两套措辞。需要迁移的老师按文档走末页那个入口。
+     这段说明故意留在函数外面：test_dom 会扫函数体，里面不许再出现这些词。 */
   function pageClass() {
     var p = el("div", "setup-page on");
     p.appendChild(el("h3", "setup-h", "先告诉屏，这是哪个班"));
-    p.appendChild(el("p", "setup-p", "这两行会出现在左上角、页面标题和消息服务里。以后想改，从「⋯ → 配置班级」再进来。"));
+
     p.appendChild(field("学校", state.school, function (v) { state.school = v; }, "text", "例如：春江中心小学"));
     p.appendChild(field("班级", state.klass, function (v) { state.klass = v; }, "text", "例如：五（1）班"));
     p.appendChild(field("班主任", state.head, function (v) { state.head = v; }, "text", "可以不填"));
     p.appendChild(field("开学日", state.term, function (v) { state.term = v; }, "date"));
-    p.appendChild(el("p", "setup-p", "开学日用来算单双周和值日轮次；填错了只影响单双周课程，不影响作息。"));
     return p;
+  }
+
+  /* 第二步：学生名单。
+     名单不是「核对岗位表用的一张对照表」，它就是这班的学生——
+     换人时的候选、大屏上学号对应的姓名，都从它来。所以它单独占一步，
+     而不是藏在「从岗位表导入」的第①块里：那条路要走六层，
+     而且入口叫「从岗位表导入」，没人会想到名单在里面。 */
+  function pageRoster() {
+    var p = el("div", "setup-page on");
+    var list = rosterWorking();
+    var cur = rosterAll();
+    var d = rosterDiff(list);
+    var live = list.filter(function (s) { return s.active !== false; });
+
+    p.appendChild(el("h3", "setup-h", "这个班的学生"));
+    p.appendChild(el("p", "setup-p",
+      !cur.length
+        ? "还没有名单，在下面加第一个。"
+        : "点一下选中；新名字打在下面回车。"));
+
+    /* 状态行：改了什么必须看得见，不能指望老师自己记。 */
+    var status = el("div", "setup-roster-status");
+    var countEl = el("span", "setup-roster-count", "");
+    var pickEl = el("span", "setup-roster-picked", "");
+    status.appendChild(countEl);
+    status.appendChild(pickEl);
+    /* 改了又不想改的出口。它不是「防误操作的二次确认」，
+       而是任何可编辑列表都该有的「回到现状」——没有它，删错了
+       只能一个个把名字重新打回去。 */
+    if (d.changed) {
+      var undoBtn = el("button", "setup-roster-undo", "放弃改动");
+      undoBtn.type = "button";
+      undoBtn.addEventListener("click", function () {
+        state.rosterDraft = null;
+        state.rosterPick = [];
+        state.rosterFlash = "已回到原来的名单，什么都没改。";
+        saveDraft();
+        render();
+      });
+      status.appendChild(undoBtn);
+    }
+    p.appendChild(status);
+
+    var tools = el("div", "setup-roster-tools");
+    var allBtn = el("button", "setup-btn ghost setup-roster-all", "全选");
+    allBtn.type = "button";
+    var delBtn = el("button", "setup-btn ghost setup-roster-del", "删除选中");
+    delBtn.type = "button";
+    tools.appendChild(allBtn);
+    tools.appendChild(delBtn);
+    p.appendChild(tools);
+
+    var board = el("div", "setup-roster-list");
+    var items = [];
+    if (!list.length) board.appendChild(el("p", "setup-note", "名单是空的。"));
+    list.forEach(function (s) {
+      var b = el("button", "setup-roster-item" + (s.active === false ? " off" : ""), s.name);
+      b.type = "button";
+      if (s.active === false) b.appendChild(el("span", "setup-roster-tag", "已停用"));
+      b.addEventListener("click", function () {
+        var i = state.rosterPick.indexOf(s.name);
+        if (i >= 0) state.rosterPick.splice(i, 1);
+        else state.rosterPick.push(s.name);
+        b.classList.toggle("on", state.rosterPick.indexOf(s.name) >= 0);
+        paintSel();
+      });
+      items.push({ name: s.name, el: b });
+      board.appendChild(b);
+    });
+    p.appendChild(board);
+
+    /* 选中状态就地更新，不整页重画：48 人的列表每次点一下都跳回顶部，
+       在触摸屏上等于没法多选。 */
+    function paintSel() {
+      var picked = state.rosterPick.length;
+      countEl.textContent = d.changed
+        ? "未保存（" + [d.added.length ? "+" + d.added.length : "",
+                        d.removed.length ? "−" + d.removed.length : ""]
+            .filter(function (x) { return !!x; }).join(" ") + " 人）"
+        : "现在 " + live.length + " 人";
+      pickEl.textContent = picked ? "已选 " + picked + " 人" : "";
+      allBtn.textContent = picked && picked === list.length ? "取消全选" : "全选";
+      delBtn.textContent = picked ? "删除选中 " + picked + " 人" : "删除选中";
+      delBtn.disabled = !picked;
+    }
+
+    allBtn.addEventListener("click", function () {
+      var allOn = list.length > 0 && state.rosterPick.length === list.length;
+      state.rosterPick = allOn ? [] : list.map(function (s) { return s.name; });
+      items.forEach(function (it) {
+        it.el.classList.toggle("on", state.rosterPick.indexOf(it.name) >= 0);
+      });
+      paintSel();
+    });
+
+    delBtn.addEventListener("click", function () {
+      var kill = {}, n = state.rosterPick.length;
+      state.rosterPick.forEach(function (x) { kill[x] = 1; });
+      rosterSetDraft(list.filter(function (s) { return !kill[s.name]; }));
+      state.rosterPick = [];
+      state.rosterFlash = "已从待保存名单里移除 " + n + " 人。点「保存名单」才算数。";
+      render();
+    });
+
+    var msgEl = el("p", "setup-msg ok", state.rosterFlash || "");
+
+    /* 加人：打名字回车就加，也可以一次粘一列。加进来的永远排在末尾，
+       原有顺序不动（顺序≈学号/座位，重排一次老师就得重新认一遍）。 */
+    var addBox = el("div", "setup-roster-add");
+    var input = document.createElement("input");
+    input.className = "setup-input setup-roster-new";
+    input.type = "text";
+    input.placeholder = "打一个姓名，回车加入；也可一次粘多个";
+    var addBtn = el("button", "setup-btn setup-roster-addbtn", "加入");
+    addBtn.type = "button";
+    function doAdd() {
+      var m = mergeNames(extractNames(input.value));
+      if (!m.names.length) {
+        input.value = "";
+        msgEl.textContent = "没读出名来——一行一个，或从表格里整列复制过来。";
+        return;
+      }
+      var have = {};
+      list.forEach(function (s) { have[s.name] = 1; });
+      var fresh = m.names.filter(function (n) { return !have[n]; });
+      if (!fresh.length) {
+        input.value = "";
+        msgEl.textContent = "「" + shortList(m.names, 3) + "」已经在名单里了。";
+        return;
+      }
+      rosterSetDraft(list.concat(fresh.map(function (n) { return { name: n, active: true }; })));
+      state.rosterFlash = "加入 " + fresh.length + " 人"
+        + (m.dup.length ? "（「" + shortList(m.dup, 2) + "」重复，按一个人算）" : "")
+        + "。点「保存名单」才算数。";
+      render();
+    }
+    addBtn.addEventListener("click", doAdd);
+    input.addEventListener("keydown", function (e) {
+      if (e && e.key === "Enter") {
+        if (e.preventDefault) e.preventDefault();
+        doAdd();
+      }
+    });
+    addBox.appendChild(input);
+    addBox.appendChild(addBtn);
+
+    /* 传文件：读进来先跟现在这份比，比完才决定并入还是问老师。
+       不当场写库——万一把隔壁班的表读进来，老师还有机会发现。
+       它和「加入」是同一件事的两种输入方式，所以并在一行里，
+       不单独占一行贴到页脚边上（1366×768 上那一行正好被页脚切掉）。 */
+    var file = document.createElement("input");
+    file.type = "file";
+    file.accept = ".xlsx,.xlsm,.docx";
+    file.className = "setup-roster-file";
+    file.addEventListener("change", function () {
+      readPickedFile(file).then(function (res) {
+        if (!res) return;
+        /* 表头里的学校 / 班级 / 班主任顺手填上：老师传一份班级信息表，
+           本来图的就是不用再手打一遍。已经有值的不覆盖——手填的优先。 */
+        var meta = metaFromText(res.text);
+        var filled = [];
+        if (meta.school && !state.school) { state.school = meta.school; filled.push("学校"); }
+        if (meta.klass && !state.klass) { state.klass = meta.klass; filled.push("班级"); }
+        if (meta.head && !state.head) { state.head = meta.head; filled.push("班主任"); }
+        var filledHint = filled.length
+          ? "顺手填了：" + filled.join("、") + "（第一步可以再改）。"
+          : "";
+
+        var m = mergeNames(extractNames(res.text));
+        if (!m.names.length) {
+          state.rosterFlash = "「" + res.name + "」里没读到姓名，换个文件或直接粘贴。"
+            + (filledHint ? filledHint : "");
+          saveDraft();
+          render();
+          return;
+        }
+        importNames(m.names, res.name);
+        if (filledHint) {
+          state.rosterFlash = (state.rosterFlash || "") + filledHint;
+          saveDraft();
+          render();
+        }
+      }).catch(function (err) {
+        state.rosterFlash = "读不了这个文件：" + (err && err.message ? err.message : "格式不对");
+        saveDraft();
+        render();
+      });
+      file.value = "";
+    });
+    var pick = el("button", "setup-btn setup-btn-line setup-roster-pick", "从表格文件导入");
+    pick.type = "button";
+    pick.addEventListener("click", function () { file.click(); });
+    addBox.appendChild(pick);
+    addBox.appendChild(file);
+    p.appendChild(addBox);
+
+    var bar = el("div", "setup-actions setup-roster-bar");
+    if (d.changed) {
+      var save = el("button", "setup-btn primary setup-roster-save", "保存名单（" + list.length + " 人）");
+      save.type = "button";
+      save.addEventListener("click", function () { commitRoster(); });
+      bar.appendChild(save);
+      p.appendChild(bar);
+    }
+    p.appendChild(msgEl);
+
+    paintSel();
+    return p;
+  }
+
+  /* 从这一步往下走。有改动就弹框核对（return false 让底部别自己跳页），
+     没改动就直接过；只差顺序的草稿直接丢掉——顺序不同不算改动（规则 ②）。 */
+  function leaveRoster() {
+    var d = rosterDiff(rosterWorking());
+    if (!d.changed) {
+      if (state.rosterDraft) {
+        state.rosterDraft = null;
+        state.rosterPick = [];
+        saveDraft();
+      }
+      return true;
+    }
+    commitRoster(function () {
+      state.step++;
+      saveDraft();
+      render();
+    });
+    return false;
   }
 
   function pageTime() {
     var p = el("div", "setup-page on");
     p.appendChild(el("h3", "setup-h", "作息：先套一套相近的，再改不一样的地方"));
-    p.appendChild(el("p", "setup-p", "下面每一段的开始和结束都能改。相邻两段必须首尾相接，中间不能留空。"));
+    p.appendChild(el("p", "setup-p", "相邻两段必须首尾相接，中间不能留空。"));
 
     var tpls = el("div", "setup-tpls");
     (root.RHYTHM_TEMPLATES || []).forEach(function (t) {
@@ -1398,8 +2225,7 @@
   function timeImportBox() {
     var box = el("div", "setup-import");
     box.appendChild(el("p", "setup-p",
-      "也可以直接读学校的作息表（.xlsx / .docx），或把表复制粘贴进来。"
-      + "表里只写节次时间也行：空档会补成课间；午餐、午休按表上写的区间原样保留。"));
+      "也可以读学校的作息表，或把表粘进来。"));
 
     var ta = el("textarea", "setup-import-text");
     ta.rows = 6;
@@ -1483,7 +2309,7 @@
   function pageGrid() {
     var p = el("div", "setup-page on");
     p.appendChild(el("h3", "setup-h", "课表：5 天 × " + periodCount() + " 节"));
-    p.appendChild(el("p", "setup-p", "只填科目就行，任课老师可以以后再说。空着的格子屏上显示「—」，不会报错。"));
+    p.appendChild(el("p", "setup-p", "只填科目就行；空着的格子显示「—」。"));
 
     var subjects = {};
     var content = cfg().content;
@@ -1533,19 +2359,28 @@
     p.appendChild(grid);
 
     if (!state.blocks.length) {
-      p.appendChild(el("p", "setup-msg", "还没套用作息模板，课表排不进时间。先回上一步。"));
+      p.appendChild(el("p", "setup-msg", "先回上一步套用作息。"));
     }
     p.appendChild(gridImportBox());
     return p;
+  }
+
+  /* 识别课表格子时能用上的科目池：常见科目 + 课表里已经排到的科目。
+     本校自己起的名字（「劳综短课」「五年级选修」）只要已经填过一格，
+     下一格粘着老师也能认出来。 */
+  function gridSubjectPool() {
+    var extra = [];
+    (state.entries || []).forEach(function (e) {
+      if (e && e.subject && extra.indexOf(e.subject) < 0) extra.push(e.subject);
+    });
+    return root.Subjects ? root.Subjects.all(extra) : extra;
   }
 
   /* 班级课表导入：认「周一…周五」列和「第 N 节」行，老师名跟着格子存。 */
   function gridImportBox() {
     var box = el("div", "setup-import");
     box.appendChild(el("p", "setup-p",
-      "也可以直接读班级课表（.xlsx / .docx），或把表复制粘贴进来。"
-      + "只认「周一…周五」和「第 N 节」；格子里第二行的任课老师会跟着这一格存下来（本次不显示），"
-      + "单双周轮流的两位老师原样保留。"));
+      "也可以读班级课表，或把表粘进来。"));
 
     var ta = el("textarea", "setup-import-text");
     ta.rows = 6;
@@ -1587,7 +2422,7 @@
       if (!res) return;
       state.gridText = res.text;
       state.gridRows = gridCellRows(res.text);
-      var r = gridFromRows(state.gridRows);
+      var r = gridFromRows(state.gridRows, gridSubjectPool());
       state.gridFlash = "「" + res.name + "」" + (r.bad
         ? r.bad
         : "识别到 " + r.entries.length + " 格，确认后点「填入课表」");
@@ -1603,14 +2438,14 @@
 
   function runGridImport() {
     state.gridRows = gridCellRows(state.gridText);
-    var r = gridFromRows(state.gridRows);
+    var r = gridFromRows(state.gridRows, gridSubjectPool());
     state.gridFlash = r.bad || ("识别到 " + r.entries.length + " 格，确认后点「填入课表」");
     saveDraft();
     render();
   }
 
   function applyGridImport() {
-    var r = gridFromRows(state.gridRows);
+    var r = gridFromRows(state.gridRows, gridSubjectPool());
     if (r.bad) {
       state.gridFlash = r.bad;
       saveDraft();
@@ -1625,22 +2460,28 @@
   }
 
   function setEntry(w, n, subject) {
-    var hit = null;
-    state.entries.forEach(function (e) {
-      if (+e.weekday === w && +e.periodNo === n) hit = e;
+    var same = state.entries.filter(function (e) {
+      return +e.weekday === w && +e.periodNo === n;
     });
     if (!subject) {
-      if (hit) state.entries = state.entries.filter(function (e) { return e !== hit; });
+      /* 清空这一格：单双周同格有两条记录，必须一起删。
+         以前只删最后一条，界面还显示另一条，老师以为没清掉。 */
+      if (same.length) state.entries = state.entries.filter(function (e) { return same.indexOf(e) < 0; });
       return;
     }
-    if (hit) {
+    if (same.length) {
+      /* 网格显示的是同格第一条（见 pageGrid 的 filter()[0]），编辑就必须改
+         同一条——所见即所改。以前 forEach 覆盖成最后一条，单双周那格
+         「显示单周、改的是双周」，老师改完发现屏上没变。
+         单双周的另一条保持原样，不擅自合并。 */
+      var hit = same[0];
       /* 换了科目就不再认原来的任课老师；科目没动时老师照旧留着。 */
       if (hit.subject !== subject) delete hit.teacher;
       hit.subject = subject;
     } else state.entries.push({ weekday: w, periodNo: n, subject: subject });
   }
 
-  /* ---------- 第四步：岗位 / 文案 ---------- */
+  /* ---------- 最后一步：岗位 / 文案 ---------- */
   /* 只列课表里已经用到的科目：没排课的科目写了准备清单也不会出现在屏上。 */
   function usedSubjects() {
     var used = {}, out = [];
@@ -1714,18 +2555,6 @@
     return d;
   }
 
-  function importField(label, value, onInput, cls, placeholder) {
-    var row = el("div", "setup-import-field");
-    row.appendChild(el("label", null, label));
-    var input = el("input");
-    input.className = cls;
-    input.value = value || "";
-    input.placeholder = placeholder || "";
-    input.addEventListener("input", function () { onInput(input.value.trim()); saveDraft(); });
-    row.appendChild(input);
-    return row;
-  }
-
   function roleNameOf(id) {
     var hit = null;
     ((state.roles && state.roles.roles) || []).forEach(function (r) { if (!hit && r.id === id) hit = r; });
@@ -1751,16 +2580,31 @@
     if (state.importOpen) p.appendChild(importPanel());
   }
 
+  /* 只做一件事：把岗位表并进来。
+     名单以前也挂在这一块里当「①」，结果名单成了「上传岗位表」的子步骤，
+     老师被指到这儿却看不见名单的入口。名单现在自己一步，这里只核对岗位表。 */
   function importPanel() {
     var wrap = el("div", "setup-import");
-    wrap.appendChild(el("p", "setup-p",
-      "岗位表里的姓名要按学生名单核对，所以分两步：先确认学生名单，再上传岗位表。一份一份来。"));
 
-    wrap.appendChild(rosterBlock());
-
-    if (state.rosterOk) wrap.appendChild(roleBlock());
-    else wrap.appendChild(el("p", "setup-msg setup-import-gate",
-      "确认学生名单后，「岗位表」这一步才会出现。"));
+    if (rosterNames().length) {
+      wrap.appendChild(roleBlock());
+    } else {
+      /* 没有名单就核对不了姓名。别只写一句「先去补名单」——
+         给一个能点的按钮，直接跳到那一步，老师不用自己找路。 */
+      var gate = el("div", "setup-import-gate");
+      gate.appendChild(el("p", "setup-msg",
+        "还没有班级名单，岗位表里的姓名没法核对。"));
+      var go = el("button", "setup-btn setup-import-goroster", "去录入名单");
+      go.type = "button";
+      go.addEventListener("click", function () {
+        state.importOpen = false;
+        state.step = stepIndexOf("roster");
+        saveDraft();
+        render();
+      });
+      gate.appendChild(go);
+      wrap.appendChild(gate);
+    }
 
     var foot = el("div", "setup-actions");
     var cancel = el("button", "setup-btn ghost setup-import-cancel", "取消");
@@ -1776,120 +2620,17 @@
     return wrap;
   }
 
-  /* 第一步：学生名单。岗位表里的姓名只有这一份依据，
-     名单还没确认就不让上传岗位表，避免对着空名册核对。 */
-  function rosterBlock() {
-    var box = el("div", "setup-import-block");
-    var head = el("div", "setup-import-block-head");
-    head.appendChild(el("span", "setup-import-step", "①"));
-    head.appendChild(el("span", "setup-import-block-title", "学生名单"));
-    if (state.rosterOk) head.appendChild(el("span", "setup-import-tag applied", "已确认"));
-    box.appendChild(head);
-
-    var names = rosterNames();
-    if (!names.length) {
-      box.appendChild(el("p", "setup-import-req",
-        "名册是空的：没有可对照的姓名，岗位表里的姓名会全部变成「未找到」。"
-        + "先让制作者把班级名单补进班级数据。"));
-      return box;
-    }
-
-    box.appendChild(el("p", "setup-import-req",
-      "名册 " + names.length + " 人" + (rosterOverride() ? "（本机修正过）" : "，来自班级数据")
-      + "。岗位表里的姓名只按这份名单核对；对不上的会标「疑似错字 / 未找到 / 同名」，"
-      + "不会自动改名册，也不会新增学生。"));
-    box.appendChild(el("div", "setup-import-roster-names", names.join("、")));
-
-    var tools = el("div", "setup-actions setup-roster-tools");
-    var fix = el("button", "setup-btn setup-roster-fix",
-      state.rosterEdit ? "正在修正…" : "修正名单");
-    fix.type = "button";
-    fix.addEventListener("click", function () {
-      state.rosterEdit = true;
-      render();
-    });
-    tools.appendChild(fix);
-
-    if (rosterOverride()) {
-      var back = el("button", "setup-btn ghost setup-roster-reset", "恢复班级名单");
-      back.type = "button";
-      back.addEventListener("click", function () {
-        root.Store.patchConfig({ students: null });
-        state.rosterEdit = false;
-        state.rosterOk = false;
-        state.importRows = [];
-        state.importFlash = "已恢复班级数据里的名单。";
-        saveDraft();
-        render();
-      });
-      tools.appendChild(back);
-    }
-    box.appendChild(tools);
-
-    if (state.rosterEdit) {
-      var ed = el("textarea", "setup-import-text setup-roster-text");
-      ed.rows = 8;
-      ed.value = names.join("\n");
-      box.appendChild(ed);
-      box.appendChild(el("p", "setup-import-req",
-        "一行一个姓名。修正只在本机生效、只用于核对姓名，不写回班级数据；"
-        + "同名可以保留，核对时会标「同名」。保存后要重新确认名单。"));
-
-      var edActs = el("div", "setup-actions setup-roster-edit-acts");
-      var save = el("button", "setup-btn primary setup-roster-save", "保存修正");
-      save.type = "button";
-      save.addEventListener("click", function () {
-        var r = saveRoster(ed.value);
-        if (!r.ok) {
-          state.importFlash = r.why;
-          saveDraft();
-          render();
-          return;
-        }
-        state.rosterEdit = false;
-        state.rosterOk = false;      /* 名单变了，之前的核对结果作废 */
-        state.importRows = [];
-        state.importFlash = "名单已修正为 " + r.n + " 人（本机生效，只用于核对）。";
-        saveDraft();
-        render();
-      });
-      edActs.appendChild(save);
-
-      var drop = el("button", "setup-btn ghost setup-roster-cancel", "取消修正");
-      drop.type = "button";
-      drop.addEventListener("click", function () {
-        state.rosterEdit = false;
-        render();
-      });
-      edActs.appendChild(drop);
-      box.appendChild(edActs);
-    }
-
-    if (!state.rosterOk) {
-      var ok = el("button", "setup-btn primary setup-roster-ok", "名单没问题，下一步");
-      ok.type = "button";
-      ok.addEventListener("click", function () {
-        state.rosterOk = true;
-        saveDraft();
-        render();
-      });
-      box.appendChild(ok);
-    }
-    return box;
-  }
-
-  /* 第二步：岗位表。整个面板只有这一个上传入口，且一次只读一个文件。 */
+  /* 岗位表。整个面板只有这一个上传入口，且一次只读一个文件。 */
   function roleBlock() {
     var box = el("div", "setup-import-block");
     var head = el("div", "setup-import-block-head");
-    head.appendChild(el("span", "setup-import-step", "②"));
     head.appendChild(el("span", "setup-import-block-title", "岗位表"));
     box.appendChild(head);
 
     [
       "表头含「岗位 / 项目」「职责 / 内容」「负责人 / 姓名」，一行一个岗位。",
       "多个姓名用「、」分隔；表上的数字编号只当编号，不当周几。",
-      "支持 .xlsx / .docx（老的 .xls / .doc 请另存）；也能从 Excel / Word / 微信复制整张表粘贴。",
+      "老的 .xls / .doc 请先另存成 .xlsx / .docx。",
       "一次只上传一个文件，识别结果确认无误后再并入草稿。"
     ].forEach(function (t) {
       box.appendChild(el("p", "setup-import-req", t));
@@ -1958,11 +2699,11 @@
     if (state.importRows && state.importRows.length) box.appendChild(importPreview());
 
     box.appendChild(el("p", "setup-p",
-      "未找到和同名的姓名不会写入，也不会自动新增学生；识别记录只留在草稿里，"
-      + "不会出现在 roles.json。表上的数字编号只当编号，不当周几。"));
+      "这份表就是本班的岗位清单：表里有几个，屏上就有几个；"
+      + "表里没有的岗位会从本班移除。名单里没有的名字不会写入，也不会自动加学生。"));
 
     var foot = el("div", "setup-actions");
-    var apply = el("button", "setup-btn primary setup-import-apply", "并入草稿（不保存大屏）");
+    var apply = el("button", "setup-btn primary setup-import-apply", "用这张表作岗位清单（先存草稿）");
     apply.type = "button";
     apply.addEventListener("click", applyImport);
     foot.appendChild(apply);
@@ -1970,14 +2711,20 @@
     return box;
   }
 
+  /* 识别结果只回答一件事：这几行是不是我要的岗位。
+     以前每一行还摊开「姓名精确 / 疑似错字 / 未找到」「置信度 高 / 中 / 低」，
+     岗位名和职责都是输入框，外加「+ 加人」——那是编辑模式，而且一屏放不下，
+     老师滚到一半点一下又弹回顶部（2026-11-25 反馈）。姓名核对仍然照做
+     （见 matchPeople / mergeRoleImport），只是不再摊在配置流程里：
+     对不上的岗位，屏上先显示「待定」，去编辑模式点一下就能选人。 */
   function importPreview() {
     var wrap = el("div", "setup-import-preview");
-    var st = countPeopleStates(state.importRows);
+    var rows = state.importRows || [];
+    var picked = rows.filter(function (r) { return r.selected !== false; }).length;
     wrap.appendChild(el("div", "setup-import-sum",
-      "识别 " + state.importRows.length + " 个岗位 · 姓名精确 " + st.exact
-      + " · 疑似错字 " + st.typo + " · 未找到 " + st.missing + " · 同名 " + st.same));
+      "识别到 " + rows.length + " 行，已选 " + picked + " 行"));
 
-    state.importRows.forEach(function (row) {
+    rows.forEach(function (row) {
       var card = el("div", "setup-import-row");
 
       var head = el("div", "setup-import-row-head");
@@ -1988,63 +2735,25 @@
       pick.addEventListener("change", function () { row.selected = pick.checked; saveDraft(); });
       head.appendChild(pick);
 
-      var name = el("input");
-      name.className = "setup-import-name";
-      name.value = row.name || "";
-      name.placeholder = "岗位名";
-      name.addEventListener("input", function () { row.name = name.value.trim(); saveDraft(); });
-      head.appendChild(name);
-
+      head.appendChild(el("span", "setup-import-name-text", row.name || "（未命名岗位）"));
       head.appendChild(el("span", "setup-import-tag " + (row.targetId ? "update" : "add"),
         row.targetId ? "更新「" + (roleNameOf(row.targetId) || row.name) + "」" : "新增岗位"));
-      head.appendChild(el("span", "setup-import-conf", "置信度 " + (row.confidence || "中")));
       if (row.applied) head.appendChild(el("span", "setup-import-tag applied", "已并入草稿"));
       card.appendChild(head);
 
-      card.appendChild(importField("职责", row.duty || "", function (v) { row.duty = v; },
-        "setup-import-duty", "可以留空"));
-
-      var people = el("div", "setup-import-people");
-      if (!row.people || !row.people.length) {
-        people.appendChild(el("span", "setup-import-person bad", "没有识别到人员"));
-      }
-      (row.people || []).forEach(function (p) {
-        var chip = el("span", "setup-import-person " + p.state);
-        if (p.state === "exact") {
-          chip.textContent = "✓ " + (p.resolved || p.name);
-        } else if (p.state === "typo") {
-          if (p.accepted) {
-            chip.textContent = "✓ " + p.suggestion + "（已采用）";
-          } else {
-            chip.appendChild(el("span", null, "疑似 " + p.name + " → " + p.suggestion));
-            var use = el("button", "setup-import-use", "采用");
-            use.type = "button";
-            use.addEventListener("click", function () {
-              p.accepted = true;
-              p.resolved = p.suggestion;
-              saveDraft();
-              render();
-            });
-            chip.appendChild(use);
-          }
-        } else if (p.state === "same") {
-          chip.textContent = "同名 " + p.name + "（不采用）";
-        } else {
-          chip.textContent = "未找到 " + p.name + "（不采用）";
-        }
-        people.appendChild(chip);
-      });
-      card.appendChild(people);
-
-      if (row.pending && row.pending.length) {
-        var pd = el("div", "setup-import-pending");
-        row.pending.forEach(function (t) { pd.appendChild(el("span", null, t)); });
-        card.appendChild(pd);
-      }
-
-      if (row.raw) card.appendChild(el("div", "setup-import-raw", "原文：" + row.raw));
+      if (row.duty) card.appendChild(el("div", "setup-import-duty-text", row.duty));
       wrap.appendChild(card);
     });
+
+    /* 只报数量，不报名字：老师要知道「有岗位没人」，但不需要在配置阶段
+       逐个人核对——那是编辑模式里换人那一步的事。 */
+    var st = countPeopleStates(rows);
+    var noPeople = st.missing + st.typo + st.same;
+    if (noPeople) {
+      wrap.appendChild(el("p", "setup-p",
+        "其中 " + noPeople + " 个岗位没在名单里对上负责人。屏上会先显示「待定」，"
+        + "之后在编辑模式里点一下就能选人。"));
+    }
     return wrap;
   }
 
@@ -2076,7 +2785,7 @@
             ? "第一个工作表" + (res.sheetName ? "「" + res.sheetName + "」" : "")
             : "文档里最大的表格";
           state.importFlash = "从「" + filename + "」读到 " + parsed.rows.length
-            + " 个岗位（" + where + "）。核对姓名后再并入草稿。";
+            + " 个岗位（" + where + "）。确认这几行是你要的岗位，再并入草稿。";
         } else {
           state.importFlash = "从「" + filename + "」没读到岗位行；可以试试把表格复制粘贴进来。";
         }
@@ -2109,10 +2818,9 @@
     state.importOpen = true;
     if (!res.rows.length) {
       state.importFlash = (res.warnings && res.warnings.length ? res.warnings[0] + "。" : "")
-        + "支持表格、CSV / TSV、Markdown、JSON 和 Excel 复制出的表格。";
+        + "试试直接把表格粘进来。";
     } else {
-      state.importFlash = "识别到 " + res.rows.length + " 个岗位（" + formatLabel(res.format)
-        + "）。先核对姓名，再并入草稿。";
+      state.importFlash = "识别到 " + res.rows.length + " 个岗位，确认后并入草稿。";
     }
     saveDraft();
     render();
@@ -2139,72 +2847,63 @@
     state.roles = m.roles;
     state.importOpen = false;
     state.importFlash = "";
-    state.flash = "已并入草稿：更新 " + m.updated + " 个，新增 " + m.added
-      + " 个岗位（执行频率未设置，不会上屏）。点「应用到这台机器」才写进大屏。";
+    /* 结果要说清三件事：现在有几个岗位、哪些还上不了屏、哪些被移除了。
+       「没显示时间」不能只写一句「不会上屏」——老师会以为上传失败了。 */
+    var bits = ["已按你的表设成 " + (m.updated + m.added) + " 个岗位"];
+    if (m.updated) bits.push(m.updated + " 个沿用了原来的显示时间");
+    if (m.added) bits.push(m.added + " 个是新的，还没有显示时间，屏上暂时不显示（到编辑模式设一下）");
+    if (m.removed) bits.push("表里没有的 " + m.removed + " 个已移除");
+    state.flash = bits.join("；") + "。点「应用到这台机器」才写进大屏。";
     saveDraft();
     render();
   }
 
+  /* 岗位这一块只做一件事：把老师手上的岗位表读进来。
+     以前这里把每个岗位摊成一叠卡片，名称 / 职责 / 时间都是输入框，
+     等于在「配置」里开了一份编辑模式的副本——同样的字段两处能改，
+     改坏了不知道以哪边为准，一页也因此长得要滚很久
+     （2026-11-25 反馈）。改岗位去编辑模式，那里字段更全、还有换人。 */
   function roleSection(p) {
     var rs = state.roles;
     if (!rs || !Array.isArray(rs.roles) || !rs.roles.length) {
       p.appendChild(el("p", "setup-p",
-        "这个包没有岗位表。可以粘贴一张岗位表，或跳过这一步——跳过不影响前面三步。"));
+        "这个包没有岗位表，可以粘贴，也可以跳过。"));
       importStart(p);
+      p.appendChild(el("p", "setup-p",
+        "岗位的名称、职责和换人方式，在编辑模式里改。"));
       return;
     }
 
     var src = el("div", "setup-src");
     if (rs.class && rs.class !== state.klass) {
-      src.classList.add("warn");
+      /* 不能叫 .warn：主屏那条「还没配置」的全屏提示就是 .warn，
+         它带着 display:none，套上去等于把这块提醒藏掉（2026-11-25 发现）。 */
+      src.classList.add("setup-src-bad");
       src.appendChild(el("b", null, "这些岗位来自打包来源班「" + rs.class + "」"));
       src.appendChild(el("span", null, "现在配的是「" + (state.klass || "未填") + "」。"
-        + "可以只改名称、职责和执行频率里的时间；人员、轮换规则都原样保留。"
-        + "不想用就跳过这一步——屏上不会写入任何岗位。"));
+        + "上传本班的岗位表，岗位的名称和数量就以表为准；不想用就跳过这一步。"
+        + "屏上不会写入任何岗位。"));
     } else {
       src.appendChild(el("b", null, "岗位清单：共 " + rs.roles.length + " 个"
         + (rs.class ? "（来源班「" + rs.class + "」）" : "")));
-      src.appendChild(el("span", null, "只改名称、职责和执行频率里的时间；人员、轮换规则原样保留。"));
+      src.appendChild(el("span", null, "有本班的岗位表就上传——岗位的名称和数量会按表来。"));
     }
     p.appendChild(src);
     importStart(p);
 
-    var list = el("div", "setup-roles");
-    rs.roles.forEach(function (r) {
-      var card = el("div", "setup-role");
-
-      var head = el("div", "setup-role-head");
-      var f = r.freq || {};
-      head.appendChild(el("span", "setup-role-id", r.id));
-      var freqEl = el("span", "setup-role-freq" + (f.kind === "unset" ? " unset" : ""), freqText(f));
-      head.appendChild(freqEl);
-      card.appendChild(head);
-
-      card.appendChild(field("名称", r.name, function (v) {
-        state.roles = editRole(state.roles, r.id, "name", v);
-      }));
-      card.appendChild(field("职责", r.duty || "", function (v) {
-        state.roles = editRole(state.roles, r.id, "duty", v);
-      }, "text", "一句话写清要做什么"));
-
-      /* 执行频率里的时间：有时间的岗位逐条给输入框，改一处只动这一处。
-         kind 为 unset / each / task 的没有时间可填，保持只读说明。 */
-      if (Array.isArray(f.times) && f.times.length) {
-        f.times.forEach(function (t, i) {
-          card.appendChild(field("时间", t, function (v) {
-            var now = (state.roles.roles.filter(function (x) { return x.id === r.id; })[0] || {}).freq || {};
-            var times = (now.times || []).slice();
-            times[i] = v;
-            state.roles = editRoleFreqTimes(state.roles, r.id, times);
-            freqEl.textContent = freqText(now.kind ? { kind: now.kind, event: now.event,
-              task: now.task, times: times } : { kind: "unset" });
-          }, "time"));
-        });
-      }
-
-      list.appendChild(card);
-    });
-    p.appendChild(list);
+    /* 新岗位没有显示时间就不上屏。这不是失败，但老师必须知道——
+       否则「传完表、屏上没变」会被当成又坏了（2026-11-25）。
+       常驻显示，不只在并入后弹一句。 */
+    var noTime = rs.roles.filter(function (r) {
+      return !r.freq || r.freq.kind === "unset";
+    }).length;
+    if (noTime) {
+      p.appendChild(el("p", "setup-p",
+        "其中 " + noTime + " 个岗位还没有显示时间，屏上暂时不显示；"
+        + "到编辑模式里给它们定个时间就会上屏。"));
+    }
+    p.appendChild(el("p", "setup-p",
+      "岗位的名称、职责和换人方式，在编辑模式里改。"));
   }
 
   function textSectionList(p) {
@@ -2286,127 +2985,37 @@
     }
   }
 
-  /* ---------- 完成页：时间线预览 ----------
-     配完不用等到明天：用草稿里的作息和课表现算一天给老师看。
-     不走 Runtime.day()，那份缓存读的是已保存的配置，看不到还没应用的改动。 */
-  var TL_TYPE = {
-    class: "上课", break: "课间", meal: "午餐", noon: "午间",
-    ritual: "固定", after: "课后服务", closed: "放学"
-  };
-
-  function dayKeyShift(key, n) {
-    var p = String(key).split("-");
-    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
-    d.setUTCDate(d.getUTCDate() + n);
-    return d.getUTCFullYear() + "-" +
-      (d.getUTCMonth() < 9 ? "0" : "") + (d.getUTCMonth() + 1) + "-" +
-      (d.getUTCDate() < 10 ? "0" : "") + d.getUTCDate();
-  }
-
-  function draftConfig() {
-    var c = cfg();
-    var tt = clone(c.timetable || {});
-    tt.blocks = clone(state.blocks || []);
-    if (state.noonBand) tt.noonBand = clone(state.noonBand);
-    var sc = clone(c.schedule || {});
-    sc.entries = clone(state.entries || []);
-    sc.class = state.klass;
-    /* 空包没有午间规则；给一个最普通的，预览才不至于算不出来。
-       这和 runtime.js 的 EMPTY_NOON 是同一份兜底。 */
-    var noon = c.noon || {
-      defaultPreset: "rest", weekRule: {},
-      presets: {
-        rest: { label: "午间", title: "午间休息", items: [], tip: "闭眼趴一会儿，不说话，不追跑" }
-      }
-    };
-    return {
-      meta: { school: state.school, klass: state.klass, headTeacher: state.head },
-      timetable: tt,
-      schedule: sc,
-      content: c.content || [],
-      roles: c.roles || { roles: [], dutyCycle: {} },
-      noon: noon,
-      calendar: c.calendar || { days: {} }
-    };
-  }
-
-  /* 今天不上学（周末 / 节假日）就往后找，最多看两周：
-     预览要回答「配完到底长什么样」，不能只甩一张「今天不上学」。 */
-  function previewInfo() {
-    if (!root.Schedule || !root.Schedule.buildDay) return null;
-    var key = (root.Clock && root.Clock.dayKey) ? root.Clock.dayKey() : "";
-    if (!key) return null;
-    var conf = draftConfig(), day = null, moved = false;
-    try {
-      for (var i = 0; i < 15; i++) {
-        var d = root.Schedule.buildDay(conf, dayKeyShift(key, i));
-        if (d && d.inSchool) { day = d; moved = i > 0; break; }
-        if (!day) day = d;
-      }
-    } catch (e) { return null; }
-    if (!day || !day.inSchool) return { day: day, key: key, moved: false, empty: true };
-    return { day: day, key: key, moved: moved };
-  }
-
-  function tlDetail(it) {
-    if (it.type === "class") {
-      var bits = [];
-      if (it.periodNo) bits.push("第" + it.periodNo + "节");
-      bits.push(it.subject || "—");
-      if (it.teacher) bits.push(it.teacher);
-      return bits.join("　");
-    }
-    if (it.items && it.items.length) return it.items.join("、");
-    return it.tip || "";
-  }
-
-  function previewSection(live) {
-    var pv = previewInfo();
-    var box = el("div", "setup-preview");
-    box.appendChild(el("div", "setup-preview-title", "配好之后，屏上是这样"));
-
-    if (!pv) {
-      box.appendChild(el("p", "setup-p", "这台机器的节律引擎没起来，暂时算不出时间线。"));
-      return box;
-    }
-    if (pv.empty || !pv.day || !pv.day.inSchool) {
-      box.appendChild(el("p", "setup-p", "接下来两周都是假期，先检查校历或开学日。"));
-      return box;
-    }
-
-    var d = pv.day;
-    var meta = [d.date, d.weekdayName];
-    if (isFinite(d.weekNo)) meta.push("第 " + d.weekNo + " 周");
-    if (d.calendar && d.calendar.label) meta.push(d.calendar.label);
-    var head = el("div", "setup-preview-meta", meta.join("　·　"));
-    box.appendChild(head);
-    if (pv.moved) {
-      box.appendChild(el("p", "setup-preview-note", "今天不上学，先看下一个上学日。"));
-    }
-
-    var list = el("div", "setup-timeline");
-    (d.timeline || []).forEach(function (it) {
-      var row = el("div", "tl-row tl-" + (it.type || "other"));
-      row.appendChild(el("span", "tl-time", it.start + "–" + it.end));
-      row.appendChild(el("span", "tl-name", blockName(it) || TL_TYPE[it.type] || ""));
-      row.appendChild(el("span", "tl-detail", tlDetail(it)));
-      list.appendChild(row);
+  /* ---------- 完成页 ----------
+     这里只回答两件事：现在生效没有、配的是什么。
+     以前这一页顶上还挂着一块「配好之后，屏上是这样」的时间线预览，
+     配上岗位表那一段的人员对应和置信度，等于把编辑模式和调试信息
+     塞进了配置流程（2026-11-25 反馈）。配置只负责「把文件变成能用的屏」，
+     看效果、改细节都回大屏和编辑模式，那里本来就有。 */
+  /* 完成页「已填几格」按格子算，不按条目算：同一格允许单周/双周两条
+     （周五第 7 节心理/班队，单双周各一位老师），引擎合起来只显示一格。
+     以前直接数 entries 长度，36 条对 35 格，看着像错了（2026-11-25 反馈）。
+     这里按「周几 + 第几节」去重，且只数落在 5×节数 网格里的格子。 */
+  function countFilledCells(entries, periods) {
+    var seen = {}, n = 0, maxP = Math.max(+periods || 0, 7);
+    (entries || []).forEach(function (e) {
+      if (!e.subject) return;
+      var w = +e.weekday, pn = +e.periodNo;
+      if (w < 1 || w > 5 || pn < 1 || pn > maxP) return;
+      var key = w + "-" + pn;
+      if (seen[key]) return;
+      seen[key] = 1;
+      n += 1;
     });
-    box.appendChild(list);
+    return n;
+  }
 
-    var warn = (d.warnings || []).filter(function (w) {
-      return w.code === "LESSON_MISSING";
-    }).length;
-    box.appendChild(el("p", "setup-p", live
-      ? "上面就是屏上现在的内容。"
-      : "这只是预览。" + (warn ? "课表里空着的 " + warn + " 节会显示「—」；" : "") +
-        "点「应用到这台机器」后才会上屏。"));
-    return box;
+  function filledCellCount() {
+    return countFilledCells(state.entries, periodCount());
   }
 
   function pageDone() {
     var p = el("div", "setup-page on");
-    var filled = state.entries.filter(function (e) { return e.subject; }).length;
+    var filled = filledCellCount();
     var classes = state.blocks.filter(function (b) { return b.type === "class"; }).length;
 
     /* 这一页最要紧的不是汇总，而是「现在到底生效没有」。
@@ -2416,11 +3025,11 @@
     if (live) {
       p.appendChild(el("h3", "setup-h", "已经生效"));
       p.appendChild(el("p", "setup-p", state.applied
-        ? "屏上现在就是新班级、新作息、新课表。点右下角「完成」回到大屏。"
-        : "这份设置已经在这台机器上生效。如果你又改了上面的内容，点右下角「重新应用」再写一次。"));
+        ? "已经生效。点「完成」回大屏。"
+        : "已经生效；又改了上面的话，点「重新应用」。"));
     } else {
       p.appendChild(el("h3", "setup-h", "还没生效"));
-      p.appendChild(el("p", "setup-msg", "下面填的都还只是草稿，屏上不会变。点右下角「应用到这台机器」才会写进去。"));
+      p.appendChild(el("p", "setup-msg", "还是草稿；点「应用到这台机器」才生效。"));
     }
     if (state.flash) p.appendChild(el("p", "setup-msg ok", state.flash));
 
@@ -2434,11 +3043,9 @@
     sum.appendChild(el("div", null, "课表：已填 " + filled + " 格 / " + (periodCount() * 5) + " 格"));
     p.appendChild(sum);
 
-    p.appendChild(previewSection(live));
-
     roleSection(p);
     textSectionList(p);
-    p.appendChild(el("p", "setup-p", "文案留空就是回到系统原来那句话。改动只存在这台机器上，不影响别人的班。"));
+    p.appendChild(el("p", "setup-p", "留空用原来的话。"));
 
     var acts = el("div", "setup-actions");
     var snap = localStore().setupSnapshot ? localStore().setupSnapshot() : null;
@@ -2457,19 +3064,36 @@
       render();
     });
     acts.appendChild(discard);
-
-    var out = el("button", "setup-btn", "导出设置 JSON");
-    out.type = "button";
-    out.addEventListener("click", exportAll);
-    acts.appendChild(out);
-
-    var inp = el("button", "setup-btn", "导入设置 JSON");
-    inp.type = "button";
-    inp.addEventListener("click", pickImport);
-    acts.appendChild(inp);
     p.appendChild(acts);
 
-    p.appendChild(el("p", "setup-p", "导出的是整份设置（含岗位、文案和本机偏好）。换电脑后点「导入设置 JSON」，选对方给的这份文件，班级、作息、课表、岗位、文案一起搬过来。"));
+    /* 本机备份与恢复：老师真正要的是「改坏了能退回去」，不是「导个文件」。
+       大屏开着时 backup.js 每天自动落一份快照，这里只负责列出来、点一下恢复。 */
+    var bsec = el("div", "setup-backup");
+    bsec.appendChild(el("h3", "setup-h", "本机备份与恢复"));
+    bsec.appendChild(el("p", "setup-p",
+      "大屏开着每天自动存；改坏了点「恢复」。"));
+    var bHost = el("div", "setup-backup-list");
+    bsec.appendChild(bHost);
+    p.appendChild(bsec);
+    mountBackupList(bHost);
+
+    /* 换电脑才用：同一台电脑上升级不需要导文件。 */
+    var msec = el("div", "setup-backup");
+    msec.appendChild(el("h3", "setup-h", "换电脑时用"));
+    msec.appendChild(el("p", "setup-p",
+      "换电脑才用；本机升级不用管。"));
+    var macts = el("div", "setup-actions");
+    var out = el("button", "setup-btn", "导出成文件");
+    out.type = "button";
+    out.addEventListener("click", exportAll);
+    macts.appendChild(out);
+
+    var inp = el("button", "setup-btn", "从文件导入");
+    inp.type = "button";
+    inp.addEventListener("click", pickImport);
+    macts.appendChild(inp);
+    msec.appendChild(macts);
+    p.appendChild(msec);
 
     /* 版本与更新：入口放在设置最后一页，和「导出/导入」同属维护动作。 */
     var upBox = el("div", "setup-update");
@@ -2481,9 +3105,24 @@
     if (root.Update && root.Update.mount) root.Update.mount(upHost);
 
     if (root.Runtime && root.Runtime.ready && !root.Runtime.ready()) {
-      p.appendChild(el("p", "setup-msg", "提醒：这个包本身缺配置，应用后仍可能算不出全天。"));
+      p.appendChild(el("p", "setup-msg", "这个包本身缺配置，应用后可能算不出全天。"));
     }
     return p;
+  }
+
+  /* 每一步「能不能走」的规则跟步骤写在一起（见顶部 STEPS）。
+     返回 true 放行，返回字符串就是拦下来的理由，直接显示给老师。 */
+  function leaveClass() {
+    if (!state.klass) return "先填班级名。「我的班」这种占位名屏上也能用，但家长会看到。";
+    return true;
+  }
+
+  function leaveTime() {
+    var bad = blockErrors();
+    if (Object.keys(bad).length) {
+      return "作息里有 " + Object.keys(bad).length + " 段时间不对，红色那几行先改好。";
+    }
+    return true;
   }
 
   function foot() {
@@ -2495,24 +3134,22 @@
     f.appendChild(back);
     f.appendChild(el("span", "grow"));
 
-    if (state.step < 3) {
+    if (state.step < lastStep()) {
       var next = el("button", "setup-btn primary", "下一步");
       next.type = "button";
       next.addEventListener("click", function () {
-        if (state.step === 0 && !state.klass) {
-          alertBox("先填班级名。「我的班」这种占位名屏上也能用，但家长会看到。");
+        var step = STEPS[state.step];
+        var why = step && step.canLeave ? step.canLeave() : true;
+        if (why === true) {
+          state.step++;
+          saveDraft();
+          render();
           return;
         }
-        if (state.step === 1) {
-          var bad = blockErrors();
-          if (Object.keys(bad).length) {
-            alertBox("作息里有 " + Object.keys(bad).length + " 段时间不对，红色那几行先改好。");
-            return;
-          }
-        }
-        state.step++;
-        saveDraft();
-        render();
+        /* false = 这一步自己开了弹框（比如名单要核对），等老师在框里点；
+           字符串 = 一句话说清为什么走不了。以前只认 true/false，
+           两步都只能靠 alert 说一句，弹框那条路就堵死了。 */
+        if (typeof why === "string" && why) alertBox(why);
       });
       f.appendChild(next);
     } else {
@@ -2713,6 +3350,53 @@
     render();
   }
 
+  /* ---------- 本机备份 ----------
+     能力都在 backup.js 里（list / restore），这里只负责画。
+     不弹窗、不阻断：读不到备份就说读不到，老师照样能用向导。 */
+  function mountBackupList(host) {
+    var B = root.Backup;
+    if (!B || !B.list) {
+      host.appendChild(el("p", "setup-p", "当前打开方式读不到本机备份。"));
+      return;
+    }
+    if (B.mode && B.mode() !== "http") {
+      host.appendChild(el("p", "setup-p",
+        "双击打开的没有每日备份；用桌面上的图标打开才有。"));
+      return;
+    }
+    host.appendChild(el("p", "setup-p", "正在读本机备份…"));
+    B.list(function (items) {
+      host.textContent = "";
+      if (!items || !items.length) {
+        host.appendChild(el("p", "setup-p",
+          "大屏开着就会每天存一份，留最近 14 天。"));
+        return;
+      }
+      items.forEach(function (it) {
+        var row = el("div", "setup-backup-row");
+        row.appendChild(el("span", "setup-p",
+          it.day + " · " + (it.klass || "未命名班")
+          + " · " + Math.max(1, Math.round((it.size || 0) / 1024)) + " KB"));
+        var b = el("button", "setup-btn", "恢复到这天");
+        b.type = "button";
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          B.restore(it.day, function (r) {
+            if (r && r.ok) {
+              if (root.location && root.location.reload) root.location.reload();
+              else render();
+            } else {
+              b.disabled = false;
+              alertBox((r && r.why) || "这份备份打不开。");
+            }
+          });
+        });
+        row.appendChild(b);
+        host.appendChild(row);
+      });
+    });
+  }
+
   function exportAll() {
     if (!root.Store || !root.Store.exportAll) return;
     var data = root.Store.exportAll();
@@ -2755,7 +3439,7 @@
         return;
       }
       if (typeof root.FileReader === "undefined") {
-        alertBox("这个浏览器不支持选文件，请在电脑上导入。");
+        alertBox("这里选不了文件，请在电脑上导入。");
         drop();
         return;
       }
@@ -2769,7 +3453,7 @@
         var obj = null;
         try { obj = JSON.parse(String(fr.result)); }
         catch (e) {
-          alertBox("这个文件不是 JSON，可能选错了。原有设置没有改动。");
+          alertBox("这个文件打不开，可能选错了。原有设置没有改动。");
           return;
         }
         var r = root.Store.importAll(obj);
@@ -2779,7 +3463,10 @@
         }
         state = fillState(loadCurrent());
         state.applied = true;
-        state.flash = "已导入" + (r.klass ? "「" + r.klass + "」的" : "") + "整份设置，屏上已经换过来。";
+        /* 导入的是整份设置，各步没什么可填的了：直接跳到最后一页，
+           老师点「完成」就收工。 */
+        state.step = lastStep();
+        state.flash = "已导入" + (r.klass ? "「" + r.klass + "」的" : "") + "整份设置，屏上已经换过来。点「完成」关掉这一页就行。";
         clearDraft();
         render();
       };
@@ -2840,15 +3527,30 @@
     _addedRoleCount: addedRoleCount,
     _parseImport: parseImport,
     _readOfficeFile: readOfficeFile,
+    /* 名单文件：字段行（学校/班级/班主任）与姓名必须分得开 */
+    _extractNames: extractNames,
+    _metaFromText: metaFromText,
     _matchPeople: function (text, roster) { return matchPeople(text, roster || rosterNames()); },
     _mergeRoleImport: mergeRoleImport,
     _rosterNames: rosterNames,
+    _rosterAll: rosterAll,
+    _extractNames: extractNames,
+    _mergeNames: mergeNames,
+    _applyRosterList: applyRosterList,
+    _rosterDiff: rosterDiff,
+    _rosterImportPlan: rosterImportPlan,
+    _rosterRefs: rosterRefsOf,
     _saveRoster: saveRoster,
     _parseTimeRows: parseTimeRows,
     _blocksFromTimeRows: blocksFromTimeRows,
     _noonBandOf: noonBandOf,
     _gridCellRows: gridCellRows,
     _gridFromRows: gridFromRows,
+    _countFilledCells: countFilledCells,
+    _splitSubjectTeacher: splitSubjectTeacher,
+    _knownSubjects: function (extra) {
+      return root.Subjects ? root.Subjects.all(extra) : [];
+    },
     _blockErrors: blockErrors,
     _commit: commitRolesTexts
   };

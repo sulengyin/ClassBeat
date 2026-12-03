@@ -1,7 +1,8 @@
 # ClassBeat AI 班级规则共创实验室 · P0 开发计划（审查后版）
 
-> 状态：**开发完成（阶段 A–E 已落地），待用户终验与提交决定**。五项产品决策保持冻结；实时 AI 路径采用 BYOK 前端直连（教师本地密钥、默认关闭），不新增 Python 代码，详见第五节。
-> 实现分支：`feat/class-rules-cocreation`（未提交）；新增 `app/class-rules/` 5 文件 + `tools/test_class_rules.js` + `docs/CLASS_RULES_现场演示脚本.md`；最小改动 `app/index.html`、`app/screen.js`、`tools/package.py`、`.github/workflows/ci.yml`。单测：class-rules 25/25，全量回归通过。
+> 状态：**开发完成（阶段 A–E 已落地），已与重构后的 main 合并（2b20d24），待用户终验**。五项产品决策保持冻结；实时 AI 路径采用 BYOK 前端直连（教师本地密钥、默认关闭），不新增 Python 代码，详见第五节。
+> 实现分支：`feat/class-rules-cocreation`；新增 `app/class-rules/` 5 文件 + `tools/test_class_rules.js` + `docs/CLASS_RULES_现场演示脚本.md`；最小改动 `app/index.html`、`app/screen.js`、`.github/workflows/ci.yml`、`tools/test_dom.js`。单测：class-rules 25/25，全量回归通过。
+> 架构变更说明：main 在本次开发期间由 `70069c3` 重构至 `2b20d24`（Tauri 2 桌面壳 + Rust 服务，Python 打包链路与 `tools/package.py` 已退役）。本模块已随之适配：`app/class-rules/` 随 Tauri 的 `copy_dir(app)` 整目录分发，无需逐文件登记；入口按钮按新角落菜单视觉接入。
 > 依据：《ClassBeat AI 班级规则共创实验室 · P0 正式开发启动指令（冻结规格版 V1.0）》
 > 审查基线：`main` @ `70069c3`，审查日期 2026-12-03。
 
@@ -55,7 +56,7 @@
 | 向导入口 | `app/setup.js:2214`「每天提醒」 |
 | 合并语义 | `app/store.js:349-359` `mergeTexts` 深层合并；`app/store.js:370-380` `patchTexts` 从当前生效文案起步 |
 
-**冻结决策 copy 的边界判定**：P0-06 第 6 条明确「不得绕过现有编辑流程直接修改提醒数据」。因此本模块**不得**调用 `patchTexts()` 或写 `rhythm.texts.v1`。审查 `store.js` 的目的仅是确认字段结构与文案形态，用于把最终规则转成提醒栏可读文字。**交付路径是：生成文字 → 复制 → 指引教师到「⋯ → 编辑 → 晨间自主管理 · 提醒事项」粘贴保存。** 这样原有默认文案、本地存储、教师确认权全部保留（P0-06 第 5、7 条）。
+**冻结决策 copy 的边界判定**：P0-06 第 6 条明确「不得绕过现有编辑流程直接修改提醒数据」。因此本模块**不得**调用 `patchTexts()` 或写 `rhythm.texts.v1`。审查 `store.js` 的目的仅是确认字段结构与文案形态，用于把最终规则转成提醒栏可读文字。**交付路径是：生成文字 → 复制 → 指引教师到角落菜单「编辑 → 晨间自主管理 · 提醒事项」粘贴保存。** 这样原有默认文案、本地存储、教师确认权全部保留（P0-06 第 5、7 条）。
 
 **待实测**：提醒栏是单行贴纸，最终规则文字需在此长度内可读；阶段 D 用真实文案实测并给出适配规则。
 
@@ -63,7 +64,7 @@
 
 - 入口现状：`app/index.html:910` 有 `<button id="btn-edit">编辑</button>`；`app/screen.js:841` 绑定 `btnEdit`。
 - 建议入口：在大屏角落工具区增加「规则共创」按钮（`index.html` 与 `screen.js` 各一处最小改动），不放入编辑态，教师随时可开。
-- 打包：项目已桌面 app 化（`release/ClassBeat_0.5.24_x64-setup.exe`：Windows 安装器 + 内置 Python 服务 + kiosk 浏览器）。新模块文件必须登记进 `tools/package.py:83-90` 的 `APP_FILES` 才能随 app 分发；**不作为独立网页或单文件版交付**。
+- 打包：项目为 Tauri 2 桌面 app（`desktop/src-tauri`） + Rust 服务（`desktop/server-rs`），旧 Python 打包链路（`tools/package.py`）已退役。`desktop/tools-rs/src/stage.rs` 用 `copy_dir(app)` 整目录复制前端，因此 `app/class-rules/` **自动随桌面 app 分发，无需登记清单**；不进入单文件版（单文件清单 `desktop/tools-rs/src/single.rs` 只内联主 `index.html` 的脚本，本模块为独立功能页）。
 - 测试体系：`node tools/test_store.js` 等原生断言测试；Playwright 7 视口 e2e；`.github/workflows/ci.yml` 自动跑单测 + 打包清单 + 隐私检查 + e2e。
 
 ### 1.6 AI 接入条件审查（已拍板）
@@ -115,7 +116,7 @@
 |---|---|---|
 | `app/index.html` | 增加「规则共创」入口按钮 | 不重写页面；不改原有脚本顺序 |
 | `app/screen.js` | 绑定入口按钮跳转 | 仅一处事件绑定 |
-| `tools/package.py` | `APP_FILES` 登记新模块，随桌面 app 分发（不做单文件版） | 不改原有打包逻辑 |
+| `tools/test_dom.js` | 功能数断言 12 → 13（新增规则共创入口）+ 入口存在性断言 | 不改既有断言 |
 | `.github/workflows/ci.yml` | 新增测试登记（如需要） | 不删改既有 job |
 
 **明确不修改**：`app/edit.js`、`app/store.js`、`app/rhythm.js`、`sample/texts.json`，以及作息、课表、值日、计时、大屏运行逻辑。
@@ -151,7 +152,7 @@
 **验收**：
 - 复制内容与提醒栏单行形态适配（实测长度与换行）；
 - 复制成功后有可见反馈；
-- 操作指引写明「⋯ → 编辑 → 晨间自主管理 · 提醒事项」；
+- 操作指引写明「角落菜单 → 编辑 → 晨间自主管理 · 提醒事项」；
 - 原有默认文案、本地存储、原有编辑流程不受影响；
 - **确认新模块没有调用 `patchTexts()` 或写 `rhythm.texts.v1`**。
 
@@ -226,7 +227,7 @@
 ### 5.4 对阶段计划的影响
 
 - 阶段 C：实现 BYOK 配置、直连调用、开关、校验、异常与降级，以及示范数据兜底。
-- 阶段 D：增加「密钥配置 → 开启 → 实时分析 → 关闭 → 兜底」全链路验收；核对 `APP_FILES` 让新模块随桌面 app 分发。
+- 阶段 D：增加「密钥配置 → 开启 → 实时分析 → 关闭 → 兜底」全链路验收；确认 `copy_dir(app)` 让新模块随桌面 app 分发。
 - 阶段 E：增加「无密钥 / 密钥错误 / 超时 / 返回非法」四类异常测试与「断网 → 恢复 → 重新分析」测试。
 
 ---
@@ -260,7 +261,7 @@
 |---|---|
 | 实时 AI 与离线硬约束冲突 | BYOK 默认关闭、教师显式开启、只传匿名文本；如实更新申报口径 |
 | 最终规则文字过长，提醒栏贴纸放不下 | 阶段 D 实测长度；提供精简版转换，保留完整版供讨论 |
-| 新模块未进桌面 app 打包清单 | 阶段 D 核对 `APP_FILES` 与安装器脚本，确认新模块随 exe 分发并在 app 内可见 |
+| 新模块未进桌面 app 打包清单 | 阶段 D 核对 `stage.rs` 的 `copy_dir(app)` 与安装器脚本，确认新模块随 exe 分发并在 app 内可见 |
 | 教师误以为已直接写入提醒 | copy 页面明确提示「请到原编辑页粘贴保存」，不提供写入按钮 |
 | 与已有 AI 叙事申报材料口径冲突 | BYOK 开启时同步更新隐私边界文档与申报口径，不宣称「全程零联网」 |
 | 阶段 B 原型未确认就进入开发 | 设置阶段闸门，用户确认后才进入阶段 C |
