@@ -1048,6 +1048,7 @@
       warn: $("warn"), warnTitle: $("warn-title"), warnText: $("warn-text"),
       corner: $("corner"), menu: $("menu"), btnCd: $("btn-cd"), btnFull: $("btn-full"),
       btnReduce: $("btn-reduce"), btnEdit: $("btn-edit"), btnGear: $("btn-gear"),
+      btnRules: $("btn-rules"),
       btnTheme: $("btn-theme"), btnMin: $("btn-min"), btnExit: $("btn-exit"),
       exitModal: $("exitModal"), exitCancel: $("exitCancel"), exitGo: $("exitGo"),
       exitText: $("exitText"),
@@ -1255,6 +1256,12 @@
       /* 编辑时先停下演练，否则屏上时间还在自己走，改完看不出改的是哪一刻 */
       if (root.Demo) root.Demo.pause();
       if (root.Edit) root.Edit.open();
+    });
+
+    /* 班级规则共创实验室：独立功能页，不加载大屏脚本。教师点开时暂停演练。 */
+    if (el.btnRules) el.btnRules.addEventListener("click", function () {
+      if (root.Demo) root.Demo.pause();
+      root.location.href = "class-rules/index.html";
     });
 
     /* 弹窗关闭：同样按住才生效，学生乱点关不掉 */

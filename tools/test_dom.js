@@ -2260,7 +2260,8 @@ global.Remote.info.phone = "";
     cornerHtml.indexOf('<div class="tools"'));
 
   const miButtons = cornerHtml.match(/<button class="mi[^"]*"[\s\S]*?<\/button>/g) || [];
-  check(miButtons.length === 12, "⋯ 展开后一共 12 个功能", miButtons.length + " 个");
+  check(miButtons.length === 13, "⋯ 展开后一共 13 个功能（含规则共创）", miButtons.length + " 个");
+  check(/id="btn-rules"/.test(cornerHtml), "规则共创入口在角落菜单里");
   check(miButtons.every(b => /<svg /.test(b) && /<span class="mi-t">[^<]+</.test(b)),
     "每个按钮都是「图标 + 文字」，老师不用猜含义");
 

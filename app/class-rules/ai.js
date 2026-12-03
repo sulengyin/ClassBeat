@@ -1,0 +1,256 @@
+/* 班级规则共创实验室 · AI 分析层（BYOK 前端直连 + 预生成兜底）
+   硬规则（见 docs/CLASS_RULES_P0.md 第五节）：
+   1. 不新增 Python、不碰原有服务端；浏览器原生 fetch 直连教师自备 AI 服务。
+   2. 密钥教师界面输入、仅存本机 localStorage 独立键，不写死代码/仓库/安装包。
+   3. 默认关闭；教师显式开启才发请求；关闭/无密钥/失败一律走兜底。
+   4. 请求体只含匿名意见文本，不含任何身份信息。
+   5. 输出做结构 + 内容校验；超时/错误/非法返回都降级兜底，不丢已录入内容。
+   6. 界面明确区分「实时 AI」与「示范数据」。
+   UMD：浏览器挂 window.ClassRulesAI；node 下 module.exports 供单测。 */
+(function (root, factory) {
+  "use strict";
+  var api = factory(root);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.ClassRulesAI = api;
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
+  "use strict";
+
+  var LS = {
+    key: "classrules.ai.key",
+    endpoint: "classrules.ai.endpoint",
+    enabled: "classrules.ai.enabled",
+    model: "classrules.ai.model"
+  };
+  var DEFAULT_TIMEOUT = 20000;
+  var VALID_TYPES = ["quote", "summary", "suggest"];
+  // 禁用词：羞辱、惩罚、标签化表达。出现即判输出非法，走兜底。
+  var BANNED = ["笨蛋", "蠢", "差生", "罚站", "惩罚", "羞辱", "滚出去", "废物", "没救", "拖后腿"];
+
+  /* ---------- 本地存储（仅 AI 连接配置，与 rhythm.* 隔离） ---------- */
+  function lsGet(k) {
+    try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; }
+  }
+  function lsSet(k, v) {
+    try {
+      if (!root.localStorage) return;
+      if (v) root.localStorage.setItem(k, v); else root.localStorage.removeItem(k);
+    } catch (e) { /* 隐私模式写入失败：仅内存生效 */ }
+  }
+  function loadConfig() {
+    return {
+      key: lsGet(LS.key) || "",
+      endpoint: lsGet(LS.endpoint) || "",
+      enabled: lsGet(LS.enabled) === "1",
+      model: lsGet(LS.model) || ""
+    };
+  }
+  function saveConfig(cfg) {
+    lsSet(LS.key, cfg.key || "");
+    lsSet(LS.endpoint, cfg.endpoint || "");
+    lsSet(LS.model, cfg.model || "");
+    lsSet(LS.enabled, cfg.enabled ? "1" : "0");
+  }
+  function clearKey() { lsSet(LS.key, ""); }
+
+  /* ---------- 兜底数据 ---------- */
+  function fallback() {
+    var D = root.ClassRulesData;
+    if (D && D.analysis && D.plans) {
+      return {
+        analysis: D.analysis,
+        plans: D.plans,
+        categories: categorize(D.opinions || []),
+        meta: { isDemo: true, source: "示范数据" }
+      };
+    }
+    return { analysis: {}, plans: [], categories: [], meta: { isDemo: true, source: "示范数据（无数据文件）" } };
+  }
+
+  /* ---------- 纯逻辑：匿名辅助分类（不依赖 AI，也用于兜底） ---------- */
+  var CATEGORY_RULES = [
+    { name: "活动与休息", re: /出去|活动|放松|休息|坐|任务/ },
+    { name: "安全", re: /危险|跑|追逐|安全|走廊/ },
+    { name: "安静环境", re: /安静|看书|声音|影响|读书/ },
+    { name: "自主选择", re: /自由|自己|选择|希望/ },
+    { name: "时间安排", re: /时间短|来不及|排队|厕所/ },
+    { name: "同伴交往", re: /聊天|同学|游戏/ }
+  ];
+  function categorizeOne(text) {
+    for (var i = 0; i < CATEGORY_RULES.length; i++) {
+      if (CATEGORY_RULES[i].re.test(text)) return CATEGORY_RULES[i].name;
+    }
+    return "其他";
+  }
+  function categorize(opinions) {
+    return opinions.map(function (o) {
+      var t = typeof o === "string" ? o : (o && o.text) || "";
+      return categorizeOne(t);
+    });
+  }
+
+  /* ---------- 纯逻辑：构建请求（只含匿名意见文本） ---------- */
+  var SYSTEM_PROMPT = [
+    "你是小学班级规则共创助手。请把同学的意见整理成可讨论、可执行的课间约定。",
+    "严格只输出 JSON，不要输出任何其他文字。JSON 结构固定为：",
+    '{"analysis":{"commonNeeds":[{"type":"","text":""}],"hotTopics":[],"conflicts":[{"type":"","text":"","quotes":[]}],"positions":[],"consensus":[]},',
+    '"plans":[{"id":"A","name":"","idea":"","behaviors":[""],"why":"","difficulties":[""],"discuss":[""]},',
+    '{"id":"B",...},{"id":"C",...}]}',
+    "analysis 每类的 type 只能是 quote（同学原话）、summary（你的归纳）、suggest（你的建议）。",
+    "每条 type=suggest 必须是建议，不得伪装成同学原话；引用同学原话时type=quote且必须来自输入。",
+    "生成三个方案：组织方式或执行侧重必须实质不同，不能只换措辞。",
+    "条款要具体可执行、适合小学生理解；禁止羞辱、惩罚、标签化表达；不以牺牲休息或正常活动为代价。"
+  ].join("\n");
+
+  function buildRequest(opinions, cfg) {
+    var texts = (opinions || []).map(function (o, i) {
+      return (i + 1) + ". " + (typeof o === "string" ? o : (o && o.text) || "");
+    }).filter(function (s) { return s.length > 2; });
+    var user = "以下是同学的匿名意见，请按系统要求输出 JSON：\n" + texts.join("\n");
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: user }
+          ],
+          temperature: 0.4
+        })
+      }
+    };
+  }
+
+  /* ---------- 纯逻辑：输出校验 ---------- */
+  function hasBanned(text) {
+    var s = String(text || "");
+    for (var i = 0; i < BANNED.length; i++) if (s.indexOf(BANNED[i]) >= 0) return BANNED[i];
+    return null;
+  }
+  function isObject(v) { return v && typeof v === "object" && !Array.isArray(v); }
+  function validatePayload(payload) {
+    var errors = [];
+    if (!isObject(payload)) return { ok: false, errors: ["顶层不是对象"] };
+    var a = payload.analysis;
+    if (!isObject(a)) return { ok: false, errors: ["缺少 analysis"] };
+    ["commonNeeds", "hotTopics", "conflicts", "positions", "consensus"].forEach(function (k) {
+      if (!Array.isArray(a[k])) { errors.push("analysis." + k + " 不是数组"); return; }
+      a[k].forEach(function (item, idx) {
+        if (!isObject(item)) { errors.push(k + "[" + idx + "] 不是对象"); return; }
+        if (typeof item.text !== "string" || !item.text.trim()) errors.push(k + "[" + idx + "].text 为空");
+        if (VALID_TYPES.indexOf(item.type) < 0) errors.push(k + "[" + idx + "].type 非法: " + item.type);
+        var bad = hasBanned(item.text);
+        if (bad) errors.push(k + "[" + idx + "] 含禁用词: " + bad);
+        if (Array.isArray(item.quotes)) item.quotes.forEach(function (q, qi) {
+          var qb = hasBanned(q);
+          if (qb) errors.push(k + "[" + idx + "].quotes[" + qi + "] 含禁用词: " + qb);
+        });
+      });
+    });
+    if (!Array.isArray(payload.plans) || payload.plans.length !== 3) {
+      errors.push("plans 必须恰好 3 个");
+    } else {
+      payload.plans.forEach(function (p, i) {
+        if (!isObject(p)) { errors.push("plans[" + i + "] 不是对象"); return; }
+        ["name", "idea", "why"].forEach(function (f) {
+          if (typeof p[f] !== "string" || !p[f].trim()) errors.push("plans[" + i + "]." + f + " 为空");
+        });
+        if (!Array.isArray(p.behaviors) || p.behaviors.length < 2) errors.push("plans[" + i + "].behaviors 少于 2 条");
+        ["behaviors", "difficulties", "discuss"].forEach(function (f) {
+          if (Array.isArray(p[f])) p[f].forEach(function (b, bi) {
+            var bad = hasBanned(b);
+            if (bad) errors.push("plans[" + i + "]." + f + "[" + bi + "] 含禁用词: " + bad);
+          });
+        });
+      });
+      // 三方案实质差异：核心理念不得完全相同
+      var ideas = payload.plans.map(function (p) { return (p.idea || "").trim(); });
+      if (new Set(ideas).size < 2) errors.push("三个方案核心理念完全相同，缺少实质差异");
+    }
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* ---------- 解析模型返回（容错：剥掉 ```json 包裹） ---------- */
+  function parsePayload(text) {
+    if (typeof text !== "string") return null;
+    var s = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    var first = s.indexOf("{"), last = s.lastIndexOf("}");
+    if (first < 0 || last <= first) return null;
+    try { return JSON.parse(s.slice(first, last + 1)); } catch (e) { return null; }
+  }
+
+  /* ---------- 主流程 ---------- */
+  function analyze(opinions, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var opinionsArr = (opinions || []).map(function (o) {
+      return typeof o === "string" ? { text: o } : o;
+    }).filter(function (o) { return o && o.text; });
+    var categories = categorize(opinionsArr);
+
+    // 关闭 / 无密钥 / 无地址 → 直接兜底
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) {
+      return Promise.resolve(Object.assign(fallback(), { categories: categories }));
+    }
+    if (typeof root.fetch !== "function") {
+      return Promise.resolve(Object.assign(fallback(), {
+        categories: categories,
+        meta: { isDemo: true, source: "示范数据（环境不支持 fetch）", reason: "no-fetch" }
+      }));
+    }
+
+    var req = buildRequest(opinionsArr, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload) throw new Error("返回内容不是合法 JSON");
+      var v = validatePayload(payload);
+      if (!v.ok) throw new Error("输出校验失败: " + v.errors.slice(0, 3).join(" / "));
+      return {
+        analysis: payload.analysis,
+        plans: payload.plans,
+        categories: categories,
+        meta: { isDemo: false, source: "实时 AI" }
+      };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var fb = fallback();
+      fb.categories = categories;
+      fb.meta = { isDemo: true, source: "示范数据（实时 AI 不可用）", reason: reason, error: String(err && err.message || err) };
+      return fb;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
+  return {
+    LS: LS,
+    loadConfig: loadConfig,
+    saveConfig: saveConfig,
+    clearKey: clearKey,
+    categorize: categorize,
+    categorizeOne: categorizeOne,
+    buildRequest: buildRequest,
+    hasBanned: hasBanned,
+    validatePayload: validatePayload,
+    parsePayload: parsePayload,
+    fallback: fallback,
+    analyze: analyze
+  };
+});

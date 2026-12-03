@@ -42,6 +42,10 @@ jobs:
       - name: 本地存储
         run: node tools/test_store.js
 
+      # 班级规则共创实验室：录入/分析/三方案/兜底/copy 的纯逻辑
+      - name: 规则共创逻辑
+        run: node tools/test_class_rules.js
+
       - name: 页面能起来
         run: node tools/test_dom.js
 

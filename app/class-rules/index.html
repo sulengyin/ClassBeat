@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我们的课间十分钟 · 班级规则共创实验室</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="lab-root" id="lab-root">
+
+  <!-- 顶栏：品牌 / 数据来源状态 / 返回 -->
+  <header class="lab-bar">
+    <div class="lab-brand">
+      <span class="lab-brand-mark">规</span>
+      <span class="lab-brand-text">班级规则共创实验室</span>
+    </div>
+    <div class="lab-bar-center">
+      <span class="lab-chip" id="data-source-chip">示范数据</span>
+      <span class="lab-chip ghost" id="page-chip">封面</span>
+    </div>
+    <button class="lab-back" id="btn-exit" type="button">返回大屏</button>
+  </header>
+
+  <!-- 书 -->
+  <div class="book-stage">
+    <div class="book" id="book">
+      <div class="book-spine" aria-hidden="true"></div>
+
+      <!-- 第 0 页 · 封面 -->
+      <section class="page cover" data-page="0" data-title="封面">
+        <div class="cover-inner">
+          <div class="cover-tape tape-a" aria-hidden="true"></div>
+          <div class="cover-tape tape-b" aria-hidden="true"></div>
+          <div class="cover-kicker">ClassBeat · 班级成长手账</div>
+          <h1 class="cover-title">我们的<br><em>课间十分钟</em></h1>
+          <p class="cover-sub">如果让学生自己制定课间规则，<br>AI 可以怎样帮助全班达成共识？</p>
+          <div class="cover-note">
+            <span class="cover-note-label">这一页写给老师</span>
+            <p>今天不是老师直接告诉大家应该怎么做，<br>而是我们一起把分散的想法，变成可以讨论、协商和执行的共同约定。</p>
+          </div>
+          <div class="cover-foot">翻到下一页，听听大家怎么说 →</div>
+        </div>
+      </section>
+
+      <!-- 第 1 页 · 听听大家怎么说 -->
+      <section class="page" data-page="1" data-title="听听大家怎么说">
+        <div class="page-head">
+          <div class="page-num">01</div>
+          <div class="page-head-text">
+            <h2>听听大家怎么说</h2>
+            <p>把同学的想法逐条贴上来。一条一张便签，不写名字。</p>
+          </div>
+          <div class="page-head-sticker">匿名</div>
+        </div>
+        <div class="page-body layout-2col">
+          <div class="col">
+            <div class="anon-notice">
+              <strong>关于匿名</strong>
+              <p>这里录入的是<strong>匿名意见</strong>，系统不收集学生姓名、班级、笔迹等身份信息。请校对扫描识别的错别字，但保留原来的表达。</p>
+            </div>
+            <div class="input-card">
+              <label for="opinion-input">粘贴一条学生意见</label>
+              <textarea id="opinion-input" rows="3" placeholder="例如：我想在课间出去活动，不想一直坐在座位上。"></textarea>
+              <div class="input-actions">
+                <button class="btn primary" id="btn-add-opinion" type="button">＋ 贴上这条</button>
+                <button class="btn ghost" id="btn-load-demo" type="button">填入示例意见</button>
+              </div>
+            </div>
+            <div class="ai-setup" id="ai-setup">
+              <div class="ai-setup-head">
+                <strong>AI 连接设置</strong>
+                <span class="mini-tag" id="ai-mode-tag">示范模式</span>
+              </div>
+              <div class="ai-setup-row">
+                <label for="ai-endpoint">服务地址</label>
+                <input type="text" id="ai-endpoint" placeholder="https://你的AI服务/v1/chat/completions">
+              </div>
+              <div class="ai-setup-row">
+                <label for="ai-key">密钥</label>
+                <input type="password" id="ai-key" placeholder="教师本人提供，仅存本机">
+              </div>
+              <div class="ai-setup-row">
+                <label for="ai-model">模型</label>
+                <input type="text" id="ai-model" placeholder="默认 gpt-4o-mini，可留空">
+              </div>
+              <div class="ai-setup-foot">
+                <label class="switch"><input type="checkbox" id="ai-enable"><span></span>开启实时 AI（默认关闭）</label>
+                <button class="btn tiny ghost" id="btn-clear-key" type="button">清除密钥</button>
+              </div>
+              <p class="ai-hint">不开启或连接失败时，自动使用示范数据。密钥不写入程序、不随安装包分发。</p>
+            </div>
+          </div>
+          <div class="col">
+            <div class="list-head">
+              <span>已录入的意见</span>
+              <span class="count" id="opinion-count">0 条</span>
+            </div>
+            <div class="opinion-list" id="opinion-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 2 页 · 意见整理与 AI 发现 -->
+      <section class="page" data-page="2" data-title="意见整理与AI发现">
+        <div class="page-head">
+          <div class="page-num">02</div>
+          <div class="page-head-text">
+            <h2>意见整理与 AI 发现</h2>
+            <p>先把同学真正说出来的话，和 AI 的归纳、建议分开摆好。</p>
+          </div>
+          <button class="btn primary" id="btn-analyze" type="button">开始分析</button>
+        </div>
+        <div class="legend">
+          <span><i class="dot quote"></i>学生原话</span>
+          <span><i class="dot summary"></i>AI 归纳</span>
+          <span><i class="dot suggest"></i>AI 建议</span>
+          <span class="analysis-status" id="analysis-status">尚未分析</span>
+        </div>
+        <div class="page-body analysis-grid" id="analysis-grid"></div>
+      </section>
+
+      <!-- 第 3 页 · 三种规则方案 -->
+      <section class="page" data-page="3" data-title="三种规则方案">
+        <div class="page-head">
+          <div class="page-num">03</div>
+          <div class="page-head-text">
+            <h2>三种规则方案</h2>
+            <p>三份方案的组织方式不同，不是同一份换个说法。点一张作为讨论基础。</p>
+          </div>
+        </div>
+        <div class="page-body plans-grid" id="plans-grid"></div>
+      </section>
+
+      <!-- 第 4 页 · 一起讨论和修改 -->
+      <section class="page" data-page="4" data-title="一起讨论和修改">
+        <div class="page-head">
+          <div class="page-num">04</div>
+          <div class="page-head-text">
+            <h2>一起讨论和修改</h2>
+            <p>勾选保留的条款，直接改文字，也可以把别的方案里的好句子合并进来。</p>
+          </div>
+        </div>
+        <div class="page-body layout-2col edit-layout">
+          <div class="col">
+            <div class="pick-head">讨论基础</div>
+            <div class="pick-row" id="pick-row"></div>
+            <div class="clause-head">
+              <span>逐条修订</span>
+              <span class="hint">勾选 = 保留；取消勾选 = 删除</span>
+            </div>
+            <div class="clause-list" id="clause-list"></div>
+          </div>
+          <div class="col">
+            <div class="merge-head">从其他方案合并一句话</div>
+            <div class="merge-box" id="merge-box"></div>
+            <div class="draft-head">当前修订稿</div>
+            <div class="draft-preview" id="draft-preview"></div>
+            <button class="btn primary wide" id="btn-apply-draft" type="button">保存修订稿</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 5 页 · 我们的最终约定 -->
+      <section class="page" data-page="5" data-title="我们的最终约定">
+        <div class="page-head">
+          <div class="page-num">05</div>
+          <div class="page-head-text">
+            <h2>我们的最终约定</h2>
+            <p>教师确认后，这份约定才算定稿。没有确认前不会进入交付。</p>
+          </div>
+        </div>
+        <div class="page-body final-layout">
+          <div class="final-paper">
+            <div class="final-title" id="final-title">我们的课间约定</div>
+            <ol class="final-items" id="final-items"></ol>
+            <div class="final-seal" id="final-seal">待教师确认</div>
+          </div>
+          <div class="final-side">
+            <div class="final-tip">
+              <strong>教师确认权</strong>
+              <p>AI 和同学的想法都只是参考。最终是否采用、如何修改，由老师决定。</p>
+            </div>
+            <label class="confirm-check">
+              <input type="checkbox" id="confirm-check">
+              <span>我已逐条核对，确认作为最终约定</span>
+            </label>
+            <button class="btn primary wide" id="btn-confirm" type="button">确认定稿</button>
+            <p class="confirm-hint" id="confirm-hint">未确认前，「复制到 ClassBeat」不可用。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 6 页 · 封底 · 复制到 ClassBeat -->
+      <section class="page" data-page="6" data-title="复制到 ClassBeat">
+        <div class="page-head">
+          <div class="page-num">06</div>
+          <div class="page-head-text">
+            <h2>复制到 ClassBeat</h2>
+            <p>把约定变成提醒栏文字，复制后到原有编辑页粘贴保存。</p>
+          </div>
+        </div>
+        <div class="page-body layout-2col copy-layout">
+          <div class="col">
+            <div class="copy-head">提醒栏文字预览</div>
+            <div class="copy-preview" id="copy-preview"></div>
+            <div class="copy-actions">
+              <button class="btn primary" id="btn-copy" type="button" disabled>复制文字</button>
+              <span class="copy-feedback" id="copy-feedback"></span>
+            </div>
+          </div>
+          <div class="col">
+            <div class="guide-head">进入 ClassBeat 原有编辑流程</div>
+            <ol class="guide-list">
+              <li>点击本页「复制文字」。</li>
+              <li>回到大屏，点击右上角 <b>⋯</b> → <b>编辑</b>。</li>
+              <li>进入 <b>晨间自主管理 · 提醒事项</b>。</li>
+              <li>粘贴到「每天提醒」，保存即可。</li>
+            </ol>
+            <div class="guide-note">
+              <p>本模块<strong>不会</strong>直接改写 ClassBeat 的提醒数据。原有默认文案、文字编辑和本地存储都保持不变。</p>
+            </div>
+            <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
+          </div>
+        </div>
+      </section>
+      <!-- 翻页动态阴影：独立层，不随页面旋转，模拟书页翻起时投下的影子 -->
+      <div class="flip-shade" id="flip-shade" aria-hidden="true"></div>
+
+      <!-- 卷角共享渐变与滤镜（定义一次，两个卷角复用） -->
+      <svg class="curl-defs" width="0" height="0" aria-hidden="true">
+        <defs>
+          <linearGradient id="curlPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#A98B5F"/>
+            <stop offset="22%" stop-color="#D9C29A"/>
+            <stop offset="48%" stop-color="#F5E8CB"/>
+            <stop offset="72%" stop-color="#FFF9EA"/>
+            <stop offset="100%" stop-color="#E9D7B4"/>
+          </linearGradient>
+          <radialGradient id="curlSheen" cx="88%" cy="88%" r="75%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity=".6"/>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="curlSoft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.6"/>
+          </filter>
+        </defs>
+      </svg>
+
+      <!-- 卷角翻页：右下角卷起 = 下一页；左下角卷起 = 上一页（无文字） -->
+      <button class="page-curl curl-prev" id="btn-prev" type="button" aria-label="上一页">
+        <svg class="curl-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M95 21 C83 39,61 69,13 99 L95 99 Z" fill="rgba(26,15,7,.5)" filter="url(#curlSoft)"/>
+          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlPaper)"/>
+          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlSheen)"/>
+          <path d="M100 18 C88 36,66 66,18 100" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M100 24 C89 41,68 70,24 100" fill="none" stroke="rgba(92,60,28,.38)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M100 31 C90 47,71 74,31 100" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button class="page-curl curl-next" id="btn-next" type="button" aria-label="下一页">
+        <svg class="curl-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M95 21 C83 39,61 69,13 99 L95 99 Z" fill="rgba(26,15,7,.5)" filter="url(#curlSoft)"/>
+          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlPaper)"/>
+          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlSheen)"/>
+          <path d="M100 18 C88 36,66 66,18 100" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M100 24 C89 41,68 70,24 100" fill="none" stroke="rgba(92,60,28,.38)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M100 31 C90 47,71 74,31 100" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div><!-- /book -->
+
+    <nav class="page-dots" id="page-dots" aria-label="页码"></nav>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
