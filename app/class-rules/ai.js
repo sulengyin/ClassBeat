@@ -338,6 +338,134 @@
     });
   }
 
+  /* ---------- 批量改写所有时段提示语（2026-12-03，需求 3/4）----------
+     一次实时 AI 请求，为每个时段各生成一条 ≤24 字的短提示语；
+     不同时段侧重不同（课间安全、午餐排队…），便于后期按稳定 key 直接改代码。
+     实时不可用时按本地侧重生成不同短句兜底，meta 如实标注，绝不冒充实时 AI。 */
+  var BATCH_TIP_MAX = 24;
+  var BATCH_TIP_SYSTEM = [
+    "你是小学班级提示语助手。请把『班级共同约定』改写成一组适合教室大屏的时段提示语。",
+    "只输出 JSON，不要 markdown、不要解释。格式：{\"items\":[{\"slot\":\"时段名\",\"text\":\"一条提示语\"}]}",
+    "每条提示语不超过 24 个汉字，只写一句短句；具体可执行、语气友善；",
+    "禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息；不同时段内容必须不同。",
+    "必须为每个给定时段各输出一条，slot 必须与给定时段名逐字一致。"
+  ].join("\n");
+
+  function slotNameOf(s) {
+    return typeof s === "string" ? s : (s && s.name) || "";
+  }
+  function slotHintOf(s) {
+    return (s && typeof s === "object" && s.hint) || "";
+  }
+
+  function buildBatchTipRequest(rules, slots, cfg) {
+    var lines = (rules || []).map(function (r, i) {
+      return (i + 1) + ". " + String(r || "").trim();
+    }).filter(function (s) { return s.length > 2; });
+    var slotLines = (slots || []).map(function (s) {
+      var name = slotNameOf(s), hint = slotHintOf(s);
+      return "- " + name + (hint ? "（侧重：" + hint + "）" : "");
+    });
+    var user = [
+      "班级共同约定：",
+      lines.join("\n"),
+      "需要改写的时段（每个时段各一条，slot 必须逐字一致）：",
+      slotLines.join("\n"),
+      "请输出 JSON："
+    ].join("\n");
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || "gpt-4o-mini",
+          messages: [
+            { role: "system", content: BATCH_TIP_SYSTEM },
+            { role: "user", content: user }
+          ],
+          temperature: 0.4
+        })
+      }
+    };
+  }
+
+  /* 本地兜底：每个时段按其侧重生成不同的短句，不编造姓名、不冒充 AI */
+  function localBatchTips(rules, slots) {
+    var arr = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    var common = arr[0] || "按班级共同约定，有序活动，互相体谅。";
+    return (slots || []).map(function (s) {
+      var name = slotNameOf(s), hint = slotHintOf(s);
+      var text = hint ? (name + "：" + hint + "。") : (name + "：" + common + "。");
+      if (text.length > BATCH_TIP_MAX) text = text.slice(0, BATCH_TIP_MAX - 1) + "…";
+      return { slot: name, text: text };
+    });
+  }
+
+  function validateBatchTipText(text) {
+    if (typeof text !== "string" || !text.trim()) return { ok: false, errors: ["提示语为空"] };
+    var s = text.trim();
+    if (s.length > BATCH_TIP_MAX) return { ok: false, errors: ["超过 " + BATCH_TIP_MAX + " 字"] };
+    if (/[\r\n]/.test(s)) return { ok: false, errors: ["含换行"] };
+    var bad = hasBanned(s);
+    if (bad) return { ok: false, errors: ["含禁用词: " + bad] };
+    return { ok: true, text: s };
+  }
+
+  function rewriteAllTips(rules, slots, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var slotArr = (slots || []).map(function (s) {
+      return { name: slotNameOf(s), hint: slotHintOf(s) };
+    }).filter(function (s) { return !!s.name; });
+    function local(reason) {
+      return {
+        items: localBatchTips(rules, slotArr),
+        meta: { isDemo: true, source: "本地整理（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!slotArr.length) return Promise.resolve(local("no-slots"));
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildBatchTipRequest(rules, slotArr, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload || !Array.isArray(payload.items)) throw new Error("返回内容不是合法 items 列表");
+      var valid = {}, items = [];
+      slotArr.forEach(function (s) { valid[s.name] = true; });
+      payload.items.forEach(function (it) {
+        if (!it || !valid[it.slot] || items.some(function (x) { return x.slot === it.slot; })) return;
+        var v = validateBatchTipText(it.text);
+        if (v.ok) items.push({ slot: it.slot, text: v.text });
+      });
+      if (!items.length) throw new Error("没有一条合规的时段提示语");
+      return { items: items, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
   return {
     LS: LS,
     loadConfig: loadConfig,
@@ -355,6 +483,11 @@
     buildTipRequest: buildTipRequest,
     validateTipText: validateTipText,
     localTipDraft: localTipDraft,
-    rewriteTip: rewriteTip
+    rewriteTip: rewriteTip,
+    BATCH_TIP_MAX: BATCH_TIP_MAX,
+    buildBatchTipRequest: buildBatchTipRequest,
+    validateBatchTipText: validateBatchTipText,
+    localBatchTips: localBatchTips,
+    rewriteAllTips: rewriteAllTips
   };
 });

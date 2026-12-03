@@ -197,35 +197,20 @@
           <div class="page-num">06</div>
           <div class="page-head-text">
             <h2>改时段提示语</h2>
-            <p>选一个时段，让 AI 按刚才的约定改写提示语；确认无误再写入。</p>
+            <p>AI 按刚才的约定，为每个时段各写一条短提示语；可逐条编辑、逐条确认。</p>
           </div>
         </div>
         <div class="page-body tip-layout">
-          <div class="tip-row">
-            <label for="tip-slot">要修改的时段</label>
-            <select id="tip-slot"></select>
+          <div class="tip-batch-bar">
+            <button class="btn primary" id="btn-tip-generate-all" type="button">AI 实时分析 · 生成各时段提示语</button>
+            <span class="tip-source" id="tip-source"></span>
           </div>
-          <div class="tip-row">
-            <div class="tip-label">当前提示语</div>
-            <div class="tip-current" id="tip-current">（这个时段还没有提示语）</div>
-          </div>
-          <div class="tip-row">
-            <div class="tip-label">
-              改写后的提示语（可直接编辑）
-              <span class="tip-source" id="tip-source"></span>
-            </div>
-            <textarea id="tip-draft" rows="3" maxlength="60" placeholder="点「用 AI 改写」生成草稿，也可以自己写"></textarea>
-            <div class="tip-hint">最多 40 字；确定前都可以改。</div>
-          </div>
-          <div class="tip-row tip-actions">
-            <button class="btn primary" id="btn-tip-generate" type="button">用 AI 改写</button>
-            <button class="btn primary" id="btn-tip-confirm" type="button" disabled>确定修改</button>
-            <button class="btn ghost" id="btn-tip-cancel" type="button">取消修改</button>
-          </div>
+          <div class="tip-batch-list" id="tip-batch-list"></div>
           <div class="tip-feedback" id="tip-feedback" role="status"></div>
           <div class="tip-note">
-            「确定修改」只写入上面选中的那一个时段，其他时段和按星期设置的提示语都不动；
-            「取消修改」不写入任何数据。没配置实时 AI 时会用本地整理，并如实标注来源。
+            每个时段一条短句（不超过 24 字），可直接在框里改；大屏时段卡只占一行，短句不会遮住「下一节」。
+            点某条的「确定修改」只写入该时段，其他时段和按星期覆盖都不动；「取消」不写入任何数据。
+            没配实时 AI 时用本地整理并如实标注来源。左上角的英文标识是给代码用的稳定 key，后期可直接按 key 定位修改。
           </div>
         </div>
       </section>
@@ -266,45 +251,17 @@
       <!-- 翻页动态阴影：独立层，不随页面旋转，模拟书页翻起时投下的影子 -->
       <div class="flip-shade" id="flip-shade" aria-hidden="true"></div>
 
-      <!-- 卷角共享渐变与滤镜（定义一次，两个卷角复用） -->
-      <svg class="curl-defs" width="0" height="0" aria-hidden="true">
-        <defs>
-          <linearGradient id="curlPaper" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#A98B5F"/>
-            <stop offset="22%" stop-color="#D9C29A"/>
-            <stop offset="48%" stop-color="#F5E8CB"/>
-            <stop offset="72%" stop-color="#FFF9EA"/>
-            <stop offset="100%" stop-color="#E9D7B4"/>
-          </linearGradient>
-          <radialGradient id="curlSheen" cx="88%" cy="88%" r="75%">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity=".6"/>
-            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-          </radialGradient>
-          <filter id="curlSoft" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="2.6"/>
-          </filter>
-        </defs>
-      </svg>
-
-      <!-- 卷角翻页：右下角卷起 = 下一页；左下角卷起 = 上一页（无文字） -->
-      <button class="page-curl curl-prev" id="btn-prev" type="button" aria-label="上一页">
-        <svg class="curl-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M95 21 C83 39,61 69,13 99 L95 99 Z" fill="rgba(26,15,7,.5)" filter="url(#curlSoft)"/>
-          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlPaper)"/>
-          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlSheen)"/>
-          <path d="M100 18 C88 36,66 66,18 100" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M100 24 C89 41,68 70,24 100" fill="none" stroke="rgba(92,60,28,.38)" stroke-width="1.5" stroke-linecap="round"/>
-          <path d="M100 31 C90 47,71 74,31 100" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1" stroke-linecap="round"/>
+      <!-- 翻页按钮：左下角「上一页」、右下角「下一页」——箭头图形 + 文字，不再是卷角三角形 -->
+      <button class="page-nav nav-prev" id="btn-prev" type="button" aria-label="上一页">
+        <svg class="nav-arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14.5 5 L7.5 12 L14.5 19"/>
         </svg>
+        <span>上一页</span>
       </button>
-      <button class="page-curl curl-next" id="btn-next" type="button" aria-label="下一页">
-        <svg class="curl-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M95 21 C83 39,61 69,13 99 L95 99 Z" fill="rgba(26,15,7,.5)" filter="url(#curlSoft)"/>
-          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlPaper)"/>
-          <path d="M100 18 C88 36,66 66,18 100 L100 100 Z" fill="url(#curlSheen)"/>
-          <path d="M100 18 C88 36,66 66,18 100" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M100 24 C89 41,68 70,24 100" fill="none" stroke="rgba(92,60,28,.38)" stroke-width="1.5" stroke-linecap="round"/>
-          <path d="M100 31 C90 47,71 74,31 100" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1" stroke-linecap="round"/>
+      <button class="page-nav nav-next" id="btn-next" type="button" aria-label="下一页">
+        <span>下一页</span>
+        <svg class="nav-arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9.5 5 L16.5 12 L9.5 19"/>
         </svg>
       </button>
     </div><!-- /book -->

@@ -57,6 +57,10 @@ jobs:
       - name: 时段提示语改写回归
         run: node tools/test_tip_rewrite.js
 
+      # 规则页交互：翻页箭头 / 自动跳页 / 时段规范 key / AI 批量短句
+      - name: 规则页交互与呈现回归
+        run: node tools/test_rules_ui.js
+
       # 服务端口被别的软件占了会顺延，大屏要自己找过去
       - name: 大屏找服务
         run: node tools/test_remote.js

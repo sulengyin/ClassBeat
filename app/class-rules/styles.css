@@ -475,28 +475,27 @@ button{cursor:pointer}
    内联 SVG 绘制真实卷边：贝塞尔曲线卷口 + 纸张背面渐变 + 圆柱面反光
    + 折痕高光 + 柔和投影，比纯色三角更有纸张厚度与弧度。 */
 .curl-defs{position:absolute;width:0;height:0;overflow:hidden}
-.page-curl{
-  position:absolute;bottom:0;width:15vmin;height:15vmin;z-index:30;
-  border:0;padding:0;background:transparent;cursor:pointer;
-  -webkit-tap-highlight-color:transparent;
+/* 翻页按钮：左下「上一页」、右下「下一页」，箭头图形 + 文字，纸片贴纸质感 */
+.page-nav{
+  position:absolute;bottom:1.4vmin;z-index:30;
+  display:flex;align-items:center;justify-content:center;gap:.7vmin;
+  min-width:15vmin;height:6.4vmin;padding:0 1.8vmin;
+  border:.28vmin solid var(--line);border-radius:3.2vmin;
+  background:linear-gradient(160deg,#fffaf0 0%,#f3e4c5 100%);
+  color:var(--ink);font-size:2.1vmin;font-weight:700;letter-spacing:.05em;
+  box-shadow:0 .5vmin 1.3vmin rgba(40,25,12,.3),inset 0 .2vmin .4vmin rgba(255,255,255,.7);
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .18s var(--e-spring),box-shadow .18s;
 }
-.curl-next{right:0}
-.curl-prev{left:0;transform:scaleX(-1)}
-.curl-svg{
-  display:block;width:100%;height:100%;
-  transform-origin:100% 100%;
-  filter:drop-shadow(-.3vmin -.35vmin .45vmin rgba(28,16,8,.35));
-  transition:transform .2s var(--e-spring),filter .2s;
+.nav-next{right:2vmin}
+.nav-prev{left:2vmin}
+.page-nav:hover{transform:translateY(-.4vmin);box-shadow:0 1vmin 1.8vmin rgba(40,25,12,.38),inset 0 .2vmin .4vmin rgba(255,255,255,.7)}
+.page-nav:active{transform:translateY(.2vmin) scale(.96);box-shadow:0 .2vmin .6vmin rgba(40,25,12,.3)}
+.page-nav:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.nav-arrow{
+  width:2.6vmin;height:2.6vmin;
+  fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
 }
-.page-curl:hover .curl-svg{
-  transform:scale(1.1);
-  filter:drop-shadow(-.6vmin -.7vmin .8vmin rgba(28,16,8,.55));
-}
-.page-curl:active .curl-svg{
-  transform:scale(.94);
-  filter:drop-shadow(-.15vmin -.2vmin .25vmin rgba(28,16,8,.3));
-}
-.page-curl:disabled{opacity:.28;cursor:not-allowed;pointer-events:none}
 
 .page-dots{
   position:absolute;bottom:.8vmin;left:50%;transform:translateX(-50%);z-index:30;
@@ -540,6 +539,32 @@ button{cursor:pointer}
   font-size:1.6vmin;color:var(--ink-2);line-height:1.6;
   border-top:.2vmin dashed var(--line-soft);padding-top:1.4vmin;
 }
+
+/* 批量时段提示语：每个时段一条，key 徽标 + 短句 + 逐条确定/取消 */
+.tip-batch-bar{display:flex;align-items:center;gap:1.4vmin;flex-wrap:wrap}
+.tip-batch-list{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2vmin;
+  max-height:46vmin;overflow:auto;padding:.4vmin;
+}
+.tip-item{
+  background:var(--paper-2);border:.2vmin solid var(--line-soft);border-radius:.9vmin;
+  padding:1.2vmin 1.4vmin;display:flex;flex-direction:column;gap:.8vmin;
+}
+.tip-item-head{display:flex;align-items:center;gap:.8vmin;flex-wrap:wrap}
+.tip-item-head b{font-size:2.1vmin;color:var(--ink)}
+.tip-key{
+  font-family:monospace;font-size:1.5vmin;padding:.2vmin .7vmin;
+  background:var(--yellow);border-radius:.4vmin;color:var(--ink);
+}
+.tip-hint{font-size:1.5vmin;color:var(--ink-2)}
+.tip-item-current{font-size:1.6vmin;color:var(--ink-2);line-height:1.5;max-height:3.2vmin;overflow:hidden}
+.tip-item-draft{
+  width:100%;background:var(--cream);color:var(--ink);
+  border:var(--bw) solid var(--line-soft);border-radius:.7vmin;
+  padding:.9vmin 1.1vmin;font-size:1.9vmin;line-height:1.5;resize:none;
+}
+.tip-item-draft:focus{outline:none;border-color:var(--orange)}
+.tip-item-actions{display:flex;gap:.8vmin}
 
 /* ---------- 滚动条 ---------- */
 .page-body::-webkit-scrollbar,.opinion-list::-webkit-scrollbar{width:1vmin}
