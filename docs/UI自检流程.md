@@ -172,6 +172,12 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 | H-69 | 时段提示语写入越界（2026-12-03 规格变更后） | 只有教师点第 6 页「确定修改」才允许 `Store.patchTexts({tips})`；取消/切时段/未确认不得写入；只改选中时段，其他时段、`days`、星期覆盖不丢（回归见 `tools/test_tip_rewrite.js`）；copy 通道仍不写入 |
 | H-70 | AI 输出伪装原话 / 三方案换措辞 | 三类标注；`tools/test_class_rules.js` 25/25 |
 | H-71 | 提示语改成右侧便利贴后，同一句在屏上出现两次 | 便利贴是提示语唯一落点：`afterText()` 不再返回 `s.note`，`#stageTip` 已移除；准备窗口 / 紧急通知 / 今天算不出来时便利贴隐藏；`tools/test_dom.js` 437/437 覆盖 |
+| H-72 | 写给「课间」的提示语被默认文案覆盖，永不显示 | `rhythm.js` 的 break 分支原先无条件重写 `card.note`；改为有自定义提示语则保留，只在没有时才走默认/准备文案；`tools/test_tip_rules.js` 回归覆盖 |
+| H-73 | 「每周二出示提醒」提示认不出，接 AI 也没用 | 根因是模型只支持 weekday-slot（要求 days+slot 同时有）；新增 `weekday`（每周几整天）类型，本地与 AI 路径都放行；`test_tip_rules.js` 覆盖「每周二出示提醒」→ weekday |
+| H-74 | 批量生成「各时段」被当成只有三种频率 | 新增 `generateRuleSet` 按定稿约定产出 each-break/daily/weekday/weekday-slot/before-subject/task 六种示例；按钮走此接口，本地兜底覆盖 ≥4 种；`test_tip_rules.js` 46/46 |
+| H-75 | 第 6 页长说明 + 旧固定时段区与条件流程并存造成困惑 | 删 `tip-batch-list`/`tip-feedback`/`tip-note` 与相关死函数，副标题解释句压缩，`confirm-hint` 由 JS 文案同步精简；`test_rules_ui.js` 46/46 断言旧区已移除 |
+| H-76 | 提醒时间与提醒内容分在两页，老师要来回翻 | 第 6/7 页合并为一页：左栏填条件与提示语、右栏放提醒栏预览与复制；删 `data-page="7"` 及旧编辑流程指引，翻页 7→6 页；`test_rules_ui.js` 54/54 断言页数与同页节点 |
+| H-77 | 星期按钮显示数字 1~5，老师读起来不直观 | `app/class-rules/app.js:470` 由 `String(day)` 改为把 `Tips.WEEKDAYS`（周一…周五）去前缀，显示汉字一~五；数据层仍存 1~5，不影响匹配；`test_rules_ui.js` 54/54 加 3 条断言，最小 DOM 桩操作序列 8/8 |
 | M-25 | 提醒栏单行放不下最终规则 | 实测长度，提供精简版 |
 | M-27 | 卷角初版是纯色三角 | SVG 卷角 + 渐变高光 + 翻页阴影 |
 
@@ -185,7 +191,7 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 | 状态同步审计 | 状态切换类按钮核对文字/图标/aria 是否随真实状态回写；真实状态取自掌控层（Rust 窗口 / `document.fullscreenElement`） | 全屏/动效/主题等"文字不随状态变" |
 | 操作序列审计 | 脚本模拟或真机走：连点两次、切换后跳转、跳转后返回；禁止只验"点一次" | -toggle 反向、导航退出全屏、返回不恢复 |
 | 跨层控制点审计 | 列出网页层↔窗口层/服务端的所有控制点，同类能力必须同层（`screen.js:1156` 范本） | DOM API 与 Rust 窗口机制并存冲突 |
-| 单测 | `node tools/test_class_rules.js`（25 项）、`node tools/test_dom.js`（436 项）及相关 | 纯函数、数据清洗、DOM 结构 |
+| 单测 | `node tools/test_class_rules.js`（25 项）、`node tools/test_dom.js`（437 项）及相关 | 纯函数、数据清洗、DOM 结构 |
 | 构建自检 | `classbeat-tools verify`（版本双轨、无 .py、资源完整） | 打包一致性 |
 | CI e2e | Playwright 7 视口 + soak；CI 全绿且 < 7 分钟 | 真实交互、渲染性能 |
 | 发版自检 | release.yml "更新链路自检"（清单/签名/版本/加速地址） | 更新链路 |
@@ -238,6 +244,33 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 - **让位与回归**：准备窗口（`s._next`）、紧急通知、今天算不出来时便利贴隐藏；`tools/test_dom.js` 从 432/436 修到 437/437，含 4 条晨间提示语断言改查便利贴、3 条倒计时位置断言改查便利贴、1 条紧急通知让位断言。
 - **边界未变**：提示语仍只在教师点第 6 页「确定修改」后才写入 `Store.patchTexts({tips})`；AI 连接设置与 BYOK 直连、兜底标注保持原样。
 
+### 2026-12-03 五轮核验（用户「时段需求多样，AI 识别条件并确认」触发）
+
+- **⑥ 按条件出示（已改）**：第 6 页新增教师一句话 →「AI 解析条件」→ 逐条确认。三类条件：每个课间 / 每次某科课前 / 每周几某时段。条件独立存 `texts.tipRules`，与旧 `tips` 并存；未确认不写入、取消不写入、已生效可删除。
+- **根因与修复**：查到 `rhythm.js:346` 无条件覆盖课间 `card.note`，是「写了课间提示语却不显示」的根因；已改为有自定义则保留。另外「三个时段」是 `edit.js` 的 STAGES 旧认知，`deriveSlots()` 实际 10 个。
+- **让位规则**：`screen.js:stickyTip()` 对 `ruleTip` 不再因准备窗口让位，否则「每次数学课前」永远出不来；紧急通知仍然让位。
+- **回归**：新增 `tools/test_tip_rules.js` 26/26（三类条件命中、AI 解析与兜底、禁用词、去重、课间覆盖缺陷）；`test_rules_ui.js` 43/43；`test_rhythm.js` 保持 99/99；12 个 JS 测试全绿。
+- **真机待验**：数学课前触发与周二午间触发需老师在大屏按实际课表确认；本机无 playwright，只能做逻辑层验证。
+
+### 2026-12-04 六轮核验（用户合并页面与看预览触发）
+
+- **⑦ 第 6/7 页合并（已改）**：原第 7 页「复制到 ClassBeat」整体并入第 6 页——左栏填写提醒时间（条件类型/星期/科目/时段）与提醒内容（≤24 字短句），右栏放提醒栏文字预览、复制按钮、回到封面。删 `data-page="7"` 与旧四步编辑指引，翻页 7→6 页，页码圆点由 `pages` 自动同步。`btn-copy`、`btn-back-cover`、`renderCopy()` 绑定均未变，复制仍不写 `patchTexts`。
+- **⑧ 便利贴预览（已给）**：按 `app/index.html:349` 与 `app/index.html:1384` 的实际样式绘制大屏示意——黄纸 #FFD64F、不规则圆角、深棕描边、半透明胶带、左倾 1.1°，内容「本时段约定 / 规则共创 / 短句」。预览为静态示意，真实位置/字号/反光仍需教室大屏目视。
+- **回归**：`test_rules_ui.js` 46→51（6 页计数、第 7 页移除、同页含填写与复制节点、旧指引删除），`test_class_rules.js` 25/25、`test_dom.js` 437/437；全部 JS 测试由 CI 覆盖。
+- **边界未变**：六种条件类型、AI 连接设置、BYOK 直连、默认离线、教师确认权均未动。
+
+### 2026-12-04 七轮核验（用户要求星期汉字 + 完整自检 + Actions 多轮）
+
+- **⑨ 星期按钮汉字化（已改）**：`app/class-rules/app.js:470` 星期按钮由 `String(day)`（1~5）改为 `Tips.WEEKDAYS` 去「周」前缀（一~五）；数据层 `match.days` 仍存 1~5，匹配与存储不受影响；`.rule-day` 3.2vmin 方框足以容纳汉字，未改字号/字体/其他前端样式。
+- **顺带清理**：静态审计发现 `#tip-source`（上轮删 `refreshTipSource()` 后的空 span）与 `.tip-source` CSS 已无写入方，一并删除；`#rule-source` 仍是实时/本地来源标注的唯一落点。
+- **完整自检执行结果**：
+  - 静态绑定审计：三份 HTML 共 172 个带 id 控件，未引用 10 个（`footer`、`alertFrame`、`upTitle`、`exitTitle`、`cdTitle`、`lab-root`、`book`、`ai-setup`、`final-title`、`cfgCard`）——全部是静态容器/标题，**无按钮死键**。
+  - 单测：12 个 JS 测试全绿（`test_rhythm` 99/99、`test_clock` 11/11、`test_store` 149/149、`test_class_rules` 25/25、`test_dom` 437/437、`test_fullscreen` 19/19、`test_tip_rewrite` 32/32、`test_tip_rules` 46/46、`test_rules_ui` 54/54、`test_remote` 15/15、`test_setup` 163/163、`test_engine` 132 天对拍）；4 个改动文件 `node --check` 通过。
+  - 高风险静态回归：H-25（webdriver 跳过）、H-65（`desktop/tools-rs/src/stage.rs:87` 整目录 `copy_dir`）、H-67（默认关闭 + 密钥只存本机/只在 Authorization 头）、H-69（只在 `applyRuleDraft` 点确定后写 `tipRules`，取消不写）、H-71（便利贴唯一落点、`#stageTip` 已移除）、H-72（课间自定义 note 优先）、版本 10 文件统一 0.5.27、更新清单含 github.com + ghfast.top 代理——全部通过。
+  - §0.1 三维度：状态同步（星期按钮 `classList.toggle("on", p<0)` 随 `days` 回写，解析「每周二」后「二」默认选中）；操作序列（最小 DOM 桩实例化规则页，走「解析→连点两次→确定→再解析→取消」真实链路，8/8 通过，确定才落盘、取消不写）；跨层（规则写入仍只在前端 `Store.patchTexts`，不碰窗口层/Rust，无双轨）。
+- **可疑项追根（不放过）**：初版核查脚本两项 FAIL（H-65 误把 `stage.rs` 路径写成 src-tauri、H-72 正则按旧写法 `!card.note` 匹配）与 DOM 桩两项 FAIL（误设星期按钮初始为未选中、多点击一次把「二」取消）——逐项追到源码确认均为**检查脚本假设错误，非代码缺陷**，修正后全绿。
+- **真机待验（不阻塞）**：教室一体机上的动效/主题 H-26～H-32、通知跨零点 H-40/41、便利贴实际位置/字号/反光及各条件在大屏的命中时机，本环境无浏览器自动化，仍需现场确认。
+
 ### 8.1 按钮核验结论（逐按钮）
 
 见 §3 四个界面清单。所有按钮"控件→绑定→处理函数"链完整，无完全未绑定控件。
@@ -263,13 +296,13 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 （本次按 §4 清单核对，需在下方勾选确认）
 
 - [x] H-25 花谷 webdriver 跳过：`app/vendor/flower-valley/mount.js:17` 在位
-- [x] H-65 class-rules 随包：`stage.rs:87` copy_dir(app) + 单文件/安装包 grep 命中
-- [x] H-08 签名密钥：Release v0.5.25 自检通过，latest.json 200
-- [x] H-07 版本双轨：10 个版本文件统一 0.5.25，verify 通过
+- [x] H-65 class-rules 随包：`desktop/tools-rs/src/stage.rs:87` `copy_dir(repo/app → resources/app)` 整目录复制
+- [ ] H-08 签名密钥：v0.5.25 历史自检通过；v0.5.27 尚未发版，待 release.yml 发版自检
+- [x] H-07 版本双轨：10 个版本文件统一 0.5.27（本轮静态核查无偏差）
 - [ ] H-26～H-32 动效/主题交互：需真机一体机勾选（本环境无法自动化）
 - [ ] H-40/41 通知跨零点/重连：需真机勾选
-- [x] H-67～H-70 规则共创数据边界：单测 25/25 通过，真机待大屏实测
-- [x] 更新链路代理实测：`ghfast.top` 拉清单 200、version=0.5.25（已验证，见 memory）
-- [x] 静态绑定审计：三份 HTML 共 62 个带 id 控件，未被 JS 引用 0 个
-- [x] 单测全集：10 个测试文件全绿
+- [x] H-67～H-77 规则共创数据边界：单测 `test_class_rules` 25/25、`test_tip_rules` 46/46、`test_rules_ui` 54/54 通过；最小 DOM 桩操作序列 8/8；真机待大屏实测
+- [ ] 更新链路代理实测：`ghfast.top` 拉清单 200 为 v0.5.25 历史结果；v0.5.27 发版后需重测
+- [x] 静态绑定审计：三份 HTML 共 172 个带 id 控件，未引用 10 个均为静态容器/标题，**按钮死键 0**
+- [x] 单测全集：12 个 JS 测试文件全绿
 - [ ] H-26～H-32 / H-40/41 真机项：需在教室一体机勾选，本环境无法自动化

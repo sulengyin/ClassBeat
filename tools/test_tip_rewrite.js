@@ -56,7 +56,7 @@ const objSlot = Tips.mergeTipTexts(before, "晨间自主管理", "新句子");
 check(objSlot["晨间自主管理"].default === "新句子" && objSlot["晨间自主管理"]["4"] === "今天交回执", "对象形态只改 default");
 
 /* ---------- 4. AI 请求：只含规则文字与时段名，密钥只在 header ---------- */
-const cfg = { enabled: true, key: "sk-secret", endpoint: "https://api.example/v1/chat/completions", model: "gpt-4o-mini" };
+const cfg = { enabled: true, key: "sk-secret", endpoint: "https://api.example/v1/chat/completions", model: "deepseek-v4-flash" };
 const rules = ["课间走廊慢慢走，不奔跑", "玩游戏控制声音，不影响别人"];
 const req = AI.buildTipRequest(rules, "课间", "靠右行走", cfg);
 const body = JSON.parse(req.options.body);

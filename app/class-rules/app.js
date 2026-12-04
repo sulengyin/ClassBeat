@@ -23,12 +23,9 @@
     clauses: [],
     draft: [],
     confirmed: false,
-    /* 第 6 页：时段提示语改写（2026-12-03）。写入只发生在教师点「确定修改」时。 */
-    tipSlots: [],
-    tipSlot: "",
-    tipDraft: "",
-    tipDrafts: {},
-    tipMeta: null,
+    /* 第 6 页「按条件出示」：AI 解析出的草稿，确认前不写任何数据 */
+    ruleDrafts: [],
+    ruleMeta: null,
     ai: { endpoint: "", key: "", enabled: false, model: "" }
   };
 
@@ -376,118 +373,242 @@
     $("btn-confirm").disabled = state.confirmed;
   }
 
-  /* ---------- 第 6 页：AI 批量改时段提示语（2026-12-03 需求 3/4）----------
-     教师确认后，AI 一次为每个时段各生成一条 ≤24 字短提示语；每条可编辑、
-     可单独确定/取消。写入经 Store.patchTexts({tips})，只改选中时段，
-     保留其他时段与 days/星期覆盖；「取消」绝不写存储。
-     时段带稳定英文 key（Tips.describeSlot），后期可直接按 key 定位修改。 */
+  /* ---------- 第 6 页：按条件出示提示语 ---------- */
   var Tips = root.ClassRulesTips;
-  function deriveSlots() { return Tips ? Tips.deriveSlots(root.RHYTHM_DATA) : []; }
-  function tipEntryText(name) { return Tips ? Tips.tipEntryText(root.Store, name) : ""; }
   function tipRules() {
     return state.draft.length ? state.draft : (D && D.final ? D.final.items : []);
   }
 
-  function tipFeedback(msg, warn) {
-    var f = $("tip-feedback");
+  /* ---------- 按条件出示：教师一句话 → AI 解析 → 逐条确认 ---------- */
+  function ruleFeedback(msg, warn) {
+    var f = $("rule-feedback");
     if (!f) return;
     f.textContent = msg || "";
     f.classList.toggle("warn", !!warn);
   }
 
-  function refreshTipSource() {
-    var tag = $("tip-source");
-    if (!tag) return;
-    var m = state.tipMeta;
-    tag.textContent = m ? (m.source + (m.reason ? " · " + m.reason : "")) : "";
-    tag.classList.toggle("live", !!(m && !m.isDemo));
+  function savedRules() {
+    if (!root.Store || typeof root.Store.texts !== "function") return [];
+    var v = (root.Store.texts() || {}).tipRules;
+    return Array.isArray(v) ? v : [];
   }
 
-  /* 每个时段渲染一张小卡：key 徽标 + 时段名 + 侧重 + 当前句 + 可编辑草稿 + 确定/取消 */
-  function renderTipList() {
-    var box = $("tip-batch-list");
+  function renderSavedRules() {
+    var box = $("rule-saved-list");
     if (!box) return;
-    if (!state.tipSlots.length) state.tipSlots = deriveSlots();
     box.innerHTML = "";
-    state.tipSlots.forEach(function (name) {
-      var meta = Tips && Tips.describeSlot ? Tips.describeSlot(name) : { key: "", hint: "", known: false };
-      var row = el("div", "tip-item");
-      row.setAttribute("data-slot", name);
-
-      var head = el("div", "tip-item-head");
-      head.appendChild(el("span", "tip-key", meta.key));
-      head.appendChild(el("b", null, name));
-      if (meta.hint) head.appendChild(el("span", "tip-hint", "侧重：" + meta.hint));
-      row.appendChild(head);
-
-      var cur = el("div", "tip-item-current");
-      cur.textContent = "当前：" + (tipEntryText(name) || "（还没有提示语）");
-      row.appendChild(cur);
-
-      var ta = el("textarea", "tip-item-draft");
-      ta.rows = 2;
-      ta.maxLength = AI && AI.BATCH_TIP_MAX ? AI.BATCH_TIP_MAX : 24;
-      ta.value = state.tipDrafts[name] || "";
-      ta.placeholder = "点上方按钮生成，或自己写一句（≤24 字）";
-      ta.addEventListener("input", function () { state.tipDrafts[name] = ta.value; });
-      row.appendChild(ta);
-
-      var acts = el("div", "tip-item-actions");
-      var ok = el("button", "btn tiny primary", "确定修改");
-      ok.type = "button";
-      ok.disabled = !state.confirmed;
-      ok.addEventListener("click", function () { applyOneTip(name, ta.value); });
-      var cancel = el("button", "btn tiny ghost", "取消");
-      cancel.type = "button";
-      cancel.addEventListener("click", function () {
-        state.tipDrafts[name] = "";
-        ta.value = "";
-        tipFeedback("已取消「" + name + "」，没有写入任何数据。", false);
+    var list = savedRules();
+    if (!list.length) {
+      box.appendChild(el("div", "rule-hint", "还没有生效的条件。"));
+      return;
+    }
+    list.forEach(function (r) {
+      var row = el("div", "rule-saved");
+      row.appendChild(el("span", "rule-desc",
+        Tips && Tips.describeRule ? Tips.describeRule(r.match) : (r.description || "")));
+      row.appendChild(el("span", null, r.text || ""));
+      var del = el("button", "btn tiny ghost", "删除");
+      del.type = "button";
+      del.addEventListener("click", function () {
+        var next = savedRules().filter(function (x) { return x.id !== r.id; });
+        root.Store.patchTexts({ tipRules: next });
+        renderSavedRules();
+        ruleFeedback("已删除这条条件，不再出示。", false);
       });
-      acts.appendChild(ok);
-      acts.appendChild(cancel);
-      row.appendChild(acts);
+      row.appendChild(del);
       box.appendChild(row);
     });
   }
 
-  function generateAllTips() {
-    if (!state.confirmed) { tipFeedback("请先在第 5 页勾选并确认定稿。", true); return; }
-    if (!AI || !AI.rewriteAllTips) { tipFeedback("当前版本不支持批量改写。", true); return; }
-    tipFeedback("AI 正在分析各时段…", false);
-    var slots = (state.tipSlots.length ? state.tipSlots : (state.tipSlots = deriveSlots())).map(function (n) {
-      var meta = Tips && Tips.describeSlot ? Tips.describeSlot(n) : {};
-      return { name: n, hint: meta.hint || "" };
+  function fillSlotOptions(select, current) {
+    if (!Tips || !Tips.SLOT_META) return;
+    Object.keys(Tips.SLOT_META).forEach(function (name) {
+      var o = el("option", null, name);
+      o.value = name;
+      if (name === current) o.selected = true;
+      select.appendChild(o);
     });
-    AI.rewriteAllTips(tipRules(), slots, state.ai).then(function (r) {
-      state.tipMeta = r.meta;
-      refreshTipSource();
-      var items = Tips && Tips.normalizeTipItems
-        ? Tips.normalizeTipItems(r.items, state.tipSlots) : r.items;
-      items.forEach(function (it) { state.tipDrafts[it.slot] = it.text; });
-      renderTipList();
-      tipFeedback(r.meta.isDemo
-        ? "已用本地整理生成各时段草稿，请核对后确定。"
-        : "已用实时 AI 生成各时段草稿，请核对后确定。", !!r.meta.isDemo);
+    /* 有「全天」占位时，空值必须选中它，不能让浏览器默认挑第一个时段 */
+    var any = select.querySelector('option[value=""]');
+    if (any && !current) { any.selected = true; select.value = ""; }
+  }
+
+  function renderRuleDrafts() {
+    var box = $("rule-draft-list");
+    if (!box) return;
+    box.innerHTML = "";
+    state.ruleDrafts.forEach(function (draft, idx) {
+      var card = el("div", "rule-draft");
+      var head = el("div", "rule-draft-head");
+      head.appendChild(el("b", null, "条件 " + (idx + 1)));
+      if (Tips && Tips.describeRule) head.appendChild(el("span", "rule-desc", Tips.describeRule(draft.match)));
+      card.appendChild(head);
+
+      var fields = el("div", "rule-fields");
+      var selType = el("select");
+      (Tips ? Tips.RULE_TYPES : []).forEach(function (t) {
+        var o = el("option", null, t.label);
+        o.value = t.type;
+        if (t.type === draft.match.type) o.selected = true;
+        selType.appendChild(o);
+      });
+      selType.addEventListener("change", function () {
+        var type = selType.value;
+        draft.match = { type: type };
+        if (type === "before-subject") draft.match.subject = "";
+        if (type === "weekday" || type === "weekday-slot") draft.match.days = [];
+        if (type === "weekday-slot") draft.match.slot = "课间";
+        if (type === "task") draft.match.task = "大扫除";
+        renderRuleDrafts();
+      });
+      fields.appendChild(selType);
+
+      function daysField() {
+        var daysBox = el("div", "rule-days");
+        (Tips ? Tips.WEEKDAYS : []).forEach(function (label, i) {
+          var day = i + 1;
+          /* 星期按钮显示汉字一~五，不用数字 1~5（老师读起来更直观）。
+             Tips.WEEKDAYS 是「周一…周五」，去掉前缀即得「一…五」。 */
+          var glyph = label.replace(/^周/, "");
+          var b = el("button", "rule-day" + ((draft.match.days || []).indexOf(day) >= 0 ? " on" : ""), glyph);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            var arr = draft.match.days || (draft.match.days = []);
+            var p = arr.indexOf(day);
+            if (p >= 0) arr.splice(p, 1); else arr.push(day);
+            b.classList.toggle("on", p < 0);
+          });
+          daysBox.appendChild(b);
+        });
+        return daysBox;
+      }
+      function slotField(current) {
+        var slotSel = el("select");
+        if (current) {
+          var any = el("option", null, "全天");
+          any.value = "";
+          if (!current) any.selected = true;
+          slotSel.appendChild(any);
+        }
+        fillSlotOptions(slotSel, current);
+        slotSel.addEventListener("change", function () { draft.match.slot = slotSel.value; });
+        return slotSel;
+      }
+      if (draft.match.type === "before-subject") {
+        var subj = el("input");
+        subj.type = "text";
+        subj.value = draft.match.subject || "";
+        subj.placeholder = "科目，如 数学";
+        subj.addEventListener("input", function () { draft.match.subject = subj.value.trim(); });
+        fields.appendChild(subj);
+      } else if (draft.match.type === "daily") {
+        fields.appendChild(slotField(true));
+      } else if (draft.match.type === "weekday") {
+        fields.appendChild(daysField());
+        fields.appendChild(slotField(true));
+      } else if (draft.match.type === "weekday-slot") {
+        fields.appendChild(daysField());
+        fields.appendChild(slotField(false));
+      } else if (draft.match.type === "task") {
+        var task = el("input");
+        task.type = "text";
+        task.value = draft.match.task || "大扫除";
+        task.placeholder = "大扫除";
+        task.addEventListener("input", function () { draft.match.task = task.value.trim(); });
+        fields.appendChild(task);
+      }
+      card.appendChild(fields);
+
+      var text = el("textarea", "rule-text");
+      text.rows = 2;
+      text.maxLength = AI ? AI.BATCH_TIP_MAX : 24;
+      text.value = draft.text || "";
+      text.placeholder = "不超过 24 字的提示语";
+      text.addEventListener("input", function () { draft.text = text.value; });
+      card.appendChild(text);
+
+      var acts = el("div", "tip-item-actions");
+      var ok = el("button", "btn tiny primary", "确定修改");
+      ok.type = "button";
+      ok.addEventListener("click", function () { applyRuleDraft(idx); });
+      var cancel = el("button", "btn tiny ghost", "取消");
+      cancel.type = "button";
+      cancel.addEventListener("click", function () {
+        state.ruleDrafts.splice(idx, 1);
+        renderRuleDrafts();
+        ruleFeedback("已取消这条，没有写入任何数据。", false);
+      });
+      acts.appendChild(ok);
+      acts.appendChild(cancel);
+      card.appendChild(acts);
+      box.appendChild(card);
     });
   }
 
-  function applyOneTip(slot, raw) {
-    var text = String(raw || "").trim();
-    if (!slot || !text || !state.confirmed) { tipFeedback("请先确认定稿，并写出提示语。", true); return; }
-    if (!root.Store) { tipFeedback("读不到本地存储，请用下一页的复制通道。", true); return; }
-    if (AI && AI.validateBatchTipText) {
-      var v = AI.validateBatchTipText(text);
-      if (!v.ok) { tipFeedback("提示语不合规：" + v.errors.join(" / "), true); return; }
+  function parseRules() {
+    var input = $("rule-input");
+    var text = input ? input.value.trim() : "";
+    if (!text) { ruleFeedback("请先写一句话，说明什么时候出示什么。", true); return; }
+    if (!AI || !AI.parseTipRules) { ruleFeedback("当前版本不支持条件解析。", true); return; }
+    ruleFeedback("AI 正在解析条件…", false);
+    AI.parseTipRules(text, state.ai).then(function (r) {
+      state.ruleMeta = r.meta;
+      var tag = $("rule-source");
+      if (tag) {
+        tag.textContent = r.meta.source + (r.meta.reason ? " · " + r.meta.reason : "");
+        tag.classList.toggle("live", !r.meta.isDemo);
+      }
+      state.ruleDrafts = (r.items || []).slice();
+      renderRuleDrafts();
+      var n = state.ruleDrafts.length;
+      ruleFeedback(n
+        ? (r.meta.isDemo ? "已本地解析出条件，请核对后确定。" : "已用实时 AI 解析出条件，请核对后确定。")
+        : "没能认出触发条件，请写得更具体，或手动选条件。", !n);
+    });
+  }
+
+  function applyRuleDraft(idx) {
+    var d = state.ruleDrafts[idx];
+    if (!d || !Tips || !Tips.normalizeRule) return;
+    var rule = Tips.normalizeRule(d);
+    if (!rule) { ruleFeedback("条件不完整：请选星期、填科目或时段，并写提示语。", true); return; }
+    if (!root.Store || typeof root.Store.patchTexts !== "function") {
+      ruleFeedback("读不到本地存储，请到编辑页手动设置。", true);
+      return;
     }
-    var tips = Tips.mergeTipTexts((root.Store.texts() || {}).tips, slot, text);
-    root.Store.patchTexts({ tips: tips });
-    state.tipDrafts[slot] = "";
-    renderTipList();
-    tipFeedback("已写入「" + slot + "」的提示语，回到大屏即可看到。", false);
+    var next = savedRules().filter(function (x) {
+      return JSON.stringify(x.match) !== JSON.stringify(rule.match);
+    });
+    next.push(rule);
+    root.Store.patchTexts({ tipRules: next });
+    state.ruleDrafts.splice(idx, 1);
+    renderRuleDrafts();
+    renderSavedRules();
+    ruleFeedback("已生效：" + Tips.describeRule(rule.match) + "，回到大屏即可看到。", false);
   }
 
-  /* ---------- 第 7 页：复制到 ClassBeat（兜底通道，不写 patchTexts） ---------- */
+  /* 按定稿约定生成一组不同频率的条件草稿（每个课间 / 每天 / 每周 / 课前 / 大扫除日），
+     填进同一份条件草稿列表，逐条核对确定后才写入。 */
+  function generateAllTips() {
+    if (!state.confirmed) { ruleFeedback("请先在第 5 页确认定稿。", true); return; }
+    if (!AI || !AI.generateRuleSet) { ruleFeedback("当前版本不支持按约定生成。", true); return; }
+    ruleFeedback("正在按约定生成条件…", false);
+    AI.generateRuleSet(tipRules(), state.ai).then(function (r) {
+      var tag = $("rule-source");
+      if (tag) {
+        tag.textContent = r.meta.source + (r.meta.reason ? " · " + r.meta.reason : "");
+        tag.classList.toggle("live", !r.meta.isDemo);
+      }
+      state.ruleDrafts = (r.items || []).slice();
+      renderRuleDrafts();
+      var n = state.ruleDrafts.length;
+      ruleFeedback(n
+        ? (r.meta.isDemo ? "已按约定生成不同频率的条件，请核对后确定。" : "已用实时 AI 生成条件，请核对后确定。")
+        : "约定内容不足，没能生成条件。", !n);
+    });
+  }
+
+  /* ---------- 第 6 页右侧：提醒栏文字预览与复制（兜底通道，不写 patchTexts） ---------- */
   function toReminderText(items) {
     var text = (items || []).join("；");
     return text.length > 90 ? text.slice(0, 88) + "…" : text;
@@ -556,7 +677,7 @@
     });
 
     $("confirm-check").addEventListener("change", function () {
-      if (!this.checked) { state.confirmed = false; renderFinal(); renderCopy(); renderTipList(); }
+      if (!this.checked) { state.confirmed = false; renderFinal(); renderCopy(); }
     });
     $("btn-confirm").addEventListener("click", function () {
       if (!$("confirm-check").checked) {
@@ -564,13 +685,13 @@
         return;
       }
       state.confirmed = true;
-      $("confirm-hint").textContent = "已定稿：下一页可为各时段生成短提示语，也可继续复制文字。";
+      $("confirm-hint").textContent = "已定稿。";
       renderFinal();
       renderCopy();
-      renderTipList();
     });
 
     $("btn-tip-generate-all").addEventListener("click", generateAllTips);
+    if ($("btn-rule-parse")) $("btn-rule-parse").addEventListener("click", parseRules);
 
     $("btn-copy").addEventListener("click", function () {
       var text = $("copy-preview").textContent;
@@ -628,7 +749,8 @@
     renderEditPage();
     renderFinal();
     renderCopy();
-    renderTipList();
+    renderSavedRules();
+    renderRuleDrafts();
     syncAiUI();
     bind();
     pages[0].classList.add("active");

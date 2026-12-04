@@ -161,6 +161,64 @@
     return (v == null ? "" : String(v)).trim();
   }
 
+  /* 条件规则匹配（与 class-rules/tips.js:ruleMatches 同逻辑）。
+     主屏 index.html 不加载 class-rules 子模块脚本，故这里独立实现一份，
+     避免大屏依赖规则页模块。ctx 需要今天周几与下一节科目，只有卡片生成处有。 */
+  var SLOT_ALIAS = { "中午": "午间", "午休": "午间", "早读": "晨间自主管理", "放学": "放学以后" };
+  function canonSlot(s) {
+    s = String(s == null ? "" : s).trim();
+    return SLOT_ALIAS[s] || s;
+  }
+  function slotHit(ctx, want) {
+    if (!want) return true;
+    /* 时段名可能被运行时改成「午间休息」，用前缀匹配兼容；
+       类型名（noon/break）也认，便于老师写规范名。 */
+    return ctx.type === want || canonSlot(ctx.name).indexOf(want) === 0;
+  }
+  function matchTipRule(rule, ctx) {
+    if (!rule || !rule.match || ctx == null) return false;
+    var m = rule.match;
+    if (m.type === "each-break") {
+      return ctx.type === "break" || (ctx.type === "ritual" && /课间/.test(ctx.name || ""));
+    }
+    if (m.type === "before-subject") {
+      return !!(ctx.nextSubject && ctx.nextSubject === m.subject);
+    }
+    if (m.type === "daily") {
+      return slotHit(ctx, canonSlot(m.slot));
+    }
+    if (m.type === "weekday") {
+      var wdOk = (m.days || []).indexOf(Number(ctx.weekday)) >= 0;
+      return wdOk && slotHit(ctx, canonSlot(m.slot));
+    }
+    if (m.type === "weekday-slot") {
+      var days = m.days || [];
+      var dayOk = !days.length || days.indexOf(Number(ctx.weekday)) >= 0;
+      return dayOk && slotHit(ctx, canonSlot(m.slot));
+    }
+    if (m.type === "task") {
+      return !!ctx.isCleanDay && /大扫除|打扫/.test(String(m.task || ""));
+    }
+    return false;
+  }
+  function tipRuleText(opts, day, b, card) {
+    var rules = opts && opts.texts && opts.texts.tipRules;
+    if (!Array.isArray(rules) || !rules.length) return "";
+    var next = (card._next && card._next.subject) ||
+      (card._ctx && card._ctx.next && card._ctx.next.subject) || "";
+    /* 大扫除日：午间预设为 clean（午间规则 weekRule 的「2:clean」）。
+       task 类型规则据此命中，不需要老师额外维护一张「特殊日」表。 */
+    var isCleanDay = !!(day.noon && day.noon.preset === "clean");
+    var ctx = { type: b.type, name: b.name || "", weekday: day.weekday,
+                nextSubject: next, isCleanDay: isCleanDay };
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      if (!r || r.enabled === false) continue;
+      if (matchTipRule(r, ctx)) return String(r.text || "").trim();
+    }
+    return "";
+  }
+
   function morningReminder(opts, day) {
     var tips = opts && opts.texts && opts.texts.tips;
     if (tips) {
@@ -343,14 +401,18 @@
       var nc = previewClass(day, i, minutes, lead);
       card.title = (opts.texts && opts.texts.breakTitle) || "课间";
       card.sub = nc ? "下一节 " + (nc.subject || "") : "";
-      card.note = "喝水、如厕，回来准备下节课";
+      /* 2026-12-03：这里原先无条件覆盖 card.note，导致老师写给「课间」的
+         提示语永远不显示。改为：有自定义提示语就保留，没有才走默认文案；
+         准备用品的提示仍要盖过默认文案（它更具体、更及时）。 */
+      var customNote = card.note;
+      if (!customNote) card.note = "喝水、如厕，回来准备下节课";
       if (nc) {
         if (nc.teacher) card.meta.push({ label: "任课", value: nc.teacher });
         if (nc.place) card.meta.push({ label: "地点", value: nc.place });
         /* 距上课 10 分钟内才把用品提上来：够拿东西，又不至于整个长课间都在搬家。 */
         if (nc.prep && nc.prep.items && nc.prep.items.length) {
           card.items = nc.prep.items;
-          card.note = "下节课要用，现在就摆好";
+          if (!customNote) card.note = "下节课要用，现在就摆好";
         }
       }
       card._next = nc ? prepNext(nc) : null;
@@ -378,6 +440,15 @@
 
     if (b.type === "action") {
       card.note = b.tip || "";
+    }
+
+    /* 条件规则优先级最高：教师明确设的「每个课间 / 某科课前 / 每周几某时段」
+       覆盖固定时段提示语与系统默认文案。mark 让屏上知道这句来自规则，
+       准备窗口（有下一节）时也不再让位。 */
+    var ruleTip = tipRuleText(opts, day, b, card);
+    if (ruleTip) {
+      card.note = ruleTip;
+      card.ruleTip = ruleTip;
     }
 
     return card;

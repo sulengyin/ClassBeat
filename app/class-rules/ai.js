@@ -1,6 +1,6 @@
 /* 班级规则共创实验室 · AI 分析层（BYOK 前端直连 + 预生成兜底）
    硬规则（见 docs/CLASS_RULES_P0.md 第五节）：
-   1. 不新增 Python、不碰原有服务端；浏览器原生 fetch 直连教师自备 AI 服务。
+   1. 不新增 Python、不碰原有服务端；浏览器原生 fetch 直连，默认使用国内 DeepSeek 服务（教师可改地址/模型）。
    2. 密钥教师界面输入、仅存本机 localStorage 独立键，不写死代码/仓库/安装包。
    3. 默认关闭；教师显式开启才发请求；关闭/无密钥/失败一律走兜底。
    4. 请求体只含匿名意见文本，不含任何身份信息。
@@ -22,6 +22,9 @@
     model: "classrules.ai.model"
   };
   var DEFAULT_TIMEOUT = 20000;
+  /* 默认国内服务：DeepSeek。密钥仍由教师输入、仅存本机，默认关闭；教师可自行改地址与模型。 */
+  var DEFAULT_ENDPOINT = "https://api.deepseek.com/chat/completions";
+  var DEFAULT_MODEL = "deepseek-v4-flash";
   var VALID_TYPES = ["quote", "summary", "suggest"];
   // 禁用词：羞辱、惩罚、标签化表达。出现即判输出非法，走兜底。
   var BANNED = ["笨蛋", "蠢", "差生", "罚站", "惩罚", "羞辱", "滚出去", "废物", "没救", "拖后腿"];
@@ -39,9 +42,9 @@
   function loadConfig() {
     return {
       key: lsGet(LS.key) || "",
-      endpoint: lsGet(LS.endpoint) || "",
+      endpoint: lsGet(LS.endpoint) || DEFAULT_ENDPOINT,
       enabled: lsGet(LS.enabled) === "1",
-      model: lsGet(LS.model) || ""
+      model: lsGet(LS.model) || DEFAULT_MODEL
     };
   }
   function saveConfig(cfg) {
@@ -115,7 +118,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: user }
@@ -270,7 +273,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: TIP_SYSTEM_PROMPT },
             { role: "user", content: user }
@@ -382,7 +385,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: BATCH_TIP_SYSTEM },
             { role: "user", content: user }
@@ -466,6 +469,194 @@
     });
   }
 
+  /* ---------- 教师一句话 → 结构化触发条件（2026-12-03，用户新需求）----------
+     教师写「每周二中午提醒大家带跳绳」，AI 输出 {match, text, description}；
+     由 UI 逐条呈现给教师确认，确认前不写任何数据。
+     match.type 共六类，见 RULE_SYSTEM；未配置实时 AI、超时、非法返回一律本地正则解析兜底，如实标注来源。 */
+  var RULE_SYSTEM = [
+    "你是小学班级提示语的触发条件解析器。教师会写一句自然语言，说明想在什么时候出示什么提示。",
+    "请解析成结构化 JSON，只输出 JSON，不要 markdown、不要解释：",
+    '{"items":[{"description":"用中文复述触发时机","match":{"type":"各类型","subject":"科目名（仅 before-subject）","days":[1-5]（weekday/weekday-slot，1=周一）,"slot":"时段名（daily 可选 / weekday 可选 / weekday-slot 必填）","task":"大扫除（仅 task）"},"text":"一条不超过24字的提示语"}]}',
+    "type 只能取：each-break（每个课间）、daily（每天）、weekday（每周几整天）、weekday-slot（每周几的某时段）、before-subject（每次某科课前）、task（大扫除日）。",
+    "只说星期、没说时段的用 weekday：「每周二出示提醒」「周二出示提醒」「星期二出示提醒」是同一个意思，都按每周重复处理，不要因为没写「每」就当成认不出。配了时段的用 weekday-slot，如「周二中午」。",
+    "before-subject 必须填 subject；weekday 和 weekday-slot 必须填 days；weekday-slot 还必须填 slot；task 固定填 task=大扫除；each-break 不需要其他字段。",
+    "时段名用这些规范写法：晨间自主管理、课间、大课间、眼保健操、午餐、午间、课后服务 · 第一时段、课后服务 · 第二时段、放学以后、休息日。",
+    "提示语要具体可执行、语气友善，不超过 24 个汉字；禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息。",
+    "拿不准条件时宁可少输出，不要猜一个条件。教师写的是多个时机就输出多条。"
+  ].join("\n");
+
+  function buildRuleRequest(input, cfg) {
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || DEFAULT_MODEL,
+          messages: [
+            { role: "system", content: RULE_SYSTEM },
+            { role: "user", content: "教师的话：" + String(input || "") }
+          ],
+          temperature: 0.2
+        })
+      }
+    };
+  }
+
+  function parseTipRules(input, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var T = root.ClassRulesTips;
+    function local(reason) {
+      var one = T && T.localParseRule ? T.localParseRule(input) : null;
+      var items = one ? [one] : [];
+      if (T && T.normalizeRules) items = T.normalizeRules(items);
+      return {
+        items: items,
+        meta: { isDemo: true, source: "本地解析（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!String(input || "").trim()) return Promise.resolve(local("empty-input"));
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildRuleRequest(input, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload || !Array.isArray(payload.items)) throw new Error("返回内容不是合法 items 列表");
+      /* 二次校验：字段、禁用词、条件合法性都在 tips.js 里，AI 返回的草稿一律过一遍 */
+      var items = T && T.normalizeRules ? T.normalizeRules(payload.items) : payload.items;
+      if (!Array.isArray(items) || !items.length) throw new Error("没有一条合规的触发条件");
+      return { items: items, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
+  /* ---------- 按定稿约定批量生成「不同频率」的条件草稿 ----------
+     岗位小任务有每天 / 每周几 / 每个课间 / 大扫除日等不同频率，
+     提示语也不该只会按固定时段写。这里让 AI 从定稿约定里提炼出
+     一组覆盖多种频率的触发条件；没配实时 AI 时本地给出多样示例。 */
+  var RULESET_SYSTEM = [
+    "你是小学班级规则共创助手。老师和学生已定好一份课间约定。",
+    "请把约定转写成一组「什么时候出示什么」的提示规则，覆盖不同频率，不要都挤在同一时段。",
+    "只输出 JSON，不要 markdown、不要解释：",
+    '{"items":[{"description":"用中文复述触发时机","match":{"type":"各类型","subject":"科目（仅 before-subject）","days":[1-5]（weekday/weekday-slot，1=周一）,"slot":"时段名（weekday-slot 必填）","task":"大扫除（仅 task）"},"text":"不超过24字的提示语"}]}',
+    "type 取：each-break（每个课间）、daily（每天）、weekday（每周几整天）、weekday-slot（每周几某时段）、before-subject（每次某科课前）、task（大扫除日）。",
+    "一组里尽量出现多种 type，体现课间、每天、每周、特定日子的不同频率。",
+    "每条 text 必须来自约定内容，不发明新规定；不出现姓名；语气友善、可执行、不超过24字；禁止羞辱惩罚标签化。",
+    "拿不准就少输出，不要猜约定里没有的条件。"
+  ].join("\n");
+
+  function buildRuleSetRequest(rules, cfg) {
+    var lines = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    return {
+      url: cfg.endpoint,
+      options: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model || DEFAULT_MODEL,
+          messages: [
+            { role: "system", content: RULESET_SYSTEM },
+            { role: "user", content: "班级约定：\n" + lines.join("\n") }
+          ],
+          temperature: 0.4
+        })
+      }
+    };
+  }
+
+  /* 本地兜底：按不同频率各给一条，短句取自约定，不冒充实时 AI */
+  function localRuleSet(rules) {
+    var arr = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
+    var common = arr[0] || "按班级共同约定，有序活动，互相体谅";
+    function short(i) {
+      var s = arr.length ? arr[i % arr.length] : common;
+      s = s.split(/[。！？；;\n]/)[0].trim() || common;
+      return s.length > 24 ? s.slice(0, 23) + "…" : s;
+    }
+    var seeds = [
+      { description: "每个课间", match: { type: "each-break" } },
+      { description: "每天", match: { type: "daily" } },
+      { description: "每周一", match: { type: "weekday", days: [1] } },
+      { description: "每周二午间", match: { type: "weekday-slot", days: [2], slot: "午间" } },
+      { description: "每次数学课前", match: { type: "before-subject", subject: "数学" } },
+      { description: "大扫除日", match: { type: "task", task: "大扫除" } }
+    ];
+    return seeds.map(function (s, i) {
+      return { description: s.description, match: s.match, text: short(i) };
+    });
+  }
+
+  function generateRuleSet(rules, cfgOverride) {
+    var cfg = cfgOverride || loadConfig();
+    var T = root.ClassRulesTips;
+    function local(reason) {
+      var items = localRuleSet(rules);
+      if (T && T.normalizeRules) items = T.normalizeRules(items);
+      return {
+        items: items,
+        meta: { isDemo: true, source: "本地整理（未调用实时 AI）", reason: reason }
+      };
+    }
+    if (!(rules || []).length) return Promise.resolve(local("empty-rules"));
+    if (!cfg.enabled || !cfg.key || !cfg.endpoint) return Promise.resolve(local("not-configured"));
+    if (typeof root.fetch !== "function") return Promise.resolve(local("no-fetch"));
+
+    var req = buildRuleSetRequest(rules, cfg);
+    var timeout = cfg.timeout || DEFAULT_TIMEOUT;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, req.options);
+    if (controller) opts.signal = controller.signal;
+
+    return root.fetch(req.url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (json) {
+      var content = json && json.choices && json.choices[0] &&
+        json.choices[0].message && json.choices[0].message.content;
+      var payload = parsePayload(content);
+      if (!payload || !Array.isArray(payload.items)) throw new Error("返回内容不是合法 items 列表");
+      var items = T && T.normalizeRules ? T.normalizeRules(payload.items) : payload.items;
+      if (!Array.isArray(items) || !items.length) throw new Error("没有一条合规的触发条件");
+      return { items: items, meta: { isDemo: false, source: "实时 AI" } };
+    }).catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      var r = local(reason);
+      r.meta.error = String(err && err.message || err);
+      return r;
+    }).then(function (result) {
+      if (timer) clearTimeout(timer);
+      return result;
+    });
+  }
+
   return {
     LS: LS,
     loadConfig: loadConfig,
@@ -488,6 +679,13 @@
     buildBatchTipRequest: buildBatchTipRequest,
     validateBatchTipText: validateBatchTipText,
     localBatchTips: localBatchTips,
-    rewriteAllTips: rewriteAllTips
+    rewriteAllTips: rewriteAllTips,
+    RULE_SYSTEM: RULE_SYSTEM,
+    buildRuleRequest: buildRuleRequest,
+    parseTipRules: parseTipRules,
+    RULESET_SYSTEM: RULESET_SYSTEM,
+    buildRuleSetRequest: buildRuleSetRequest,
+    localRuleSet: localRuleSet,
+    generateRuleSet: generateRuleSet
   };
 });

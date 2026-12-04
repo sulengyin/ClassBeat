@@ -34,12 +34,7 @@
           <div class="cover-tape tape-b" aria-hidden="true"></div>
           <div class="cover-kicker">ClassBeat · 班级成长手账</div>
           <h1 class="cover-title">我们的<br><em>课间十分钟</em></h1>
-          <p class="cover-sub">如果让学生自己制定课间规则，<br>AI 可以怎样帮助全班达成共识？</p>
-          <div class="cover-note">
-            <span class="cover-note-label">这一页写给老师</span>
-            <p>今天不是老师直接告诉大家应该怎么做，<br>而是我们一起把分散的想法，变成可以讨论、协商和执行的共同约定。</p>
-          </div>
-          <div class="cover-foot">翻到下一页，听听大家怎么说 →</div>
+          <div class="cover-foot">下一页 →</div>
         </div>
       </section>
 
@@ -49,15 +44,14 @@
           <div class="page-num">01</div>
           <div class="page-head-text">
             <h2>听听大家怎么说</h2>
-            <p>把同学的想法逐条贴上来。一条一张便签，不写名字。</p>
           </div>
           <div class="page-head-sticker">匿名</div>
         </div>
         <div class="page-body layout-2col">
           <div class="col">
             <div class="anon-notice">
-              <strong>关于匿名</strong>
-              <p>这里录入的是<strong>匿名意见</strong>，系统不收集学生姓名、班级、笔迹等身份信息。请校对扫描识别的错别字，但保留原来的表达。</p>
+              <strong>匿名</strong>
+              <p>不收集姓名、班级、笔迹；校对错别字，保留原表达。</p>
             </div>
             <div class="input-card">
               <label for="opinion-input">粘贴一条学生意见</label>
@@ -74,21 +68,21 @@
               </div>
               <div class="ai-setup-row">
                 <label for="ai-endpoint">服务地址</label>
-                <input type="text" id="ai-endpoint" placeholder="https://你的AI服务/v1/chat/completions">
+                <input type="text" id="ai-endpoint" placeholder="https://api.deepseek.com/chat/completions">
               </div>
               <div class="ai-setup-row">
                 <label for="ai-key">密钥</label>
-                <input type="password" id="ai-key" placeholder="教师本人提供，仅存本机">
+                <input type="password" id="ai-key" placeholder="DeepSeek 密钥，教师本人提供，仅存本机">
               </div>
               <div class="ai-setup-row">
                 <label for="ai-model">模型</label>
-                <input type="text" id="ai-model" placeholder="默认 gpt-4o-mini，可留空">
+                <input type="text" id="ai-model" placeholder="默认 deepseek-v4-flash，可留空">
               </div>
               <div class="ai-setup-foot">
                 <label class="switch"><input type="checkbox" id="ai-enable"><span></span>开启实时 AI（默认关闭）</label>
                 <button class="btn tiny ghost" id="btn-clear-key" type="button">清除密钥</button>
               </div>
-              <p class="ai-hint">不开启或连接失败时，自动使用示范数据。密钥不写入程序、不随安装包分发。</p>
+              <p class="ai-hint">默认使用 DeepSeek 国内服务，密钥仅存本机，默认关闭。</p>
             </div>
           </div>
           <div class="col">
@@ -107,7 +101,6 @@
           <div class="page-num">02</div>
           <div class="page-head-text">
             <h2>意见整理与 AI 发现</h2>
-            <p>先把同学真正说出来的话，和 AI 的归纳、建议分开摆好。</p>
           </div>
           <button class="btn primary" id="btn-analyze" type="button">开始分析</button>
         </div>
@@ -126,7 +119,6 @@
           <div class="page-num">03</div>
           <div class="page-head-text">
             <h2>三种规则方案</h2>
-            <p>三份方案的组织方式不同，不是同一份换个说法。点一张作为讨论基础。</p>
           </div>
         </div>
         <div class="page-body plans-grid" id="plans-grid"></div>
@@ -138,7 +130,6 @@
           <div class="page-num">04</div>
           <div class="page-head-text">
             <h2>一起讨论和修改</h2>
-            <p>勾选保留的条款，直接改文字，也可以把别的方案里的好句子合并进来。</p>
           </div>
         </div>
         <div class="page-body layout-2col edit-layout">
@@ -167,7 +158,6 @@
           <div class="page-num">05</div>
           <div class="page-head-text">
             <h2>我们的最终约定</h2>
-            <p>教师确认后，这份约定才算定稿。没有确认前不会进入交付。</p>
           </div>
         </div>
         <div class="page-body final-layout">
@@ -179,72 +169,52 @@
           <div class="final-side">
             <div class="final-tip">
               <strong>教师确认权</strong>
-              <p>AI 和同学的想法都只是参考。最终是否采用、如何修改，由老师决定。</p>
+              <p>采用与修改由老师决定。</p>
             </div>
             <label class="confirm-check">
               <input type="checkbox" id="confirm-check">
               <span>我已逐条核对，确认作为最终约定</span>
             </label>
             <button class="btn primary wide" id="btn-confirm" type="button">确认定稿</button>
-            <p class="confirm-hint" id="confirm-hint">未确认前，「复制到 ClassBeat」不可用。</p>
+            <p class="confirm-hint" id="confirm-hint"></p>
           </div>
         </div>
       </section>
 
-      <!-- 第 6 页 · AI 改时段提示语（主交付路径：点确定即写入选中时段） -->
-      <section class="page" data-page="6" data-title="AI 改时段提示语">
+      <!-- 第 6 页 · 提醒时间与内容一页完成：左栏填条件与提示语，右栏预览并复制 -->
+      <section class="page" data-page="6" data-title="按时段提示">
         <div class="page-head">
           <div class="page-num">06</div>
           <div class="page-head-text">
-            <h2>改时段提示语</h2>
-            <p>AI 按刚才的约定，为每个时段各写一条短提示语；可逐条编辑、逐条确认。</p>
+            <h2>按时段提示</h2>
           </div>
         </div>
         <div class="page-body tip-layout">
-          <div class="tip-batch-bar">
-            <button class="btn primary" id="btn-tip-generate-all" type="button">AI 实时分析 · 生成各时段提示语</button>
-            <span class="tip-source" id="tip-source"></span>
-          </div>
-          <div class="tip-batch-list" id="tip-batch-list"></div>
-          <div class="tip-feedback" id="tip-feedback" role="status"></div>
-          <div class="tip-note">
-            每个时段一条短句（不超过 24 字），可直接在框里改；大屏时段卡只占一行，短句不会遮住「下一节」。
-            点某条的「确定修改」只写入该时段，其他时段和按星期覆盖都不动；「取消」不写入任何数据。
-            没配实时 AI 时用本地整理并如实标注来源。左上角的英文标识是给代码用的稳定 key，后期可直接按 key 定位修改。
-          </div>
-        </div>
-      </section>
-
-      <!-- 第 7 页 · 封底 · 复制到 ClassBeat（兜底通道：不能或不想直接写入时用） -->
-      <section class="page" data-page="7" data-title="复制到 ClassBeat">
-        <div class="page-head">
-          <div class="page-num">07</div>
-          <div class="page-head-text">
-            <h2>复制到 ClassBeat（兜底）</h2>
-            <p>上一页的「确定修改」会直接写入时段提示语；这一页留给需要手动粘贴的情况。</p>
-          </div>
-        </div>
-        <div class="page-body layout-2col copy-layout">
-          <div class="col">
-            <div class="copy-head">提醒栏文字预览</div>
-            <div class="copy-preview" id="copy-preview"></div>
-            <div class="copy-actions">
-              <button class="btn primary" id="btn-copy" type="button" disabled>复制文字</button>
-              <span class="copy-feedback" id="copy-feedback"></span>
+          <div class="tip-cols">
+            <!-- 提醒时间 + 提醒内容：一句话解析，或按约定批量生成不同频率，逐条确认后才写入 -->
+            <div class="rule-parse">
+              <div class="rule-parse-row">
+                <textarea id="rule-input" rows="2" placeholder="例如：每周二提醒大家带跳绳；每天午间安静休息"></textarea>
+                <button class="btn primary" id="btn-rule-parse" type="button">解析条件</button>
+              </div>
+              <div class="tip-batch-bar">
+              <button class="btn ghost" id="btn-tip-generate-all" type="button">按约定生成不同时段</button>
+              </div>
+              <div class="rule-source" id="rule-source"></div>
+              <div class="rule-draft-list" id="rule-draft-list"></div>
+              <div class="rule-feedback" id="rule-feedback" role="status"></div>
+              <div class="rule-saved-head">已生效</div>
+              <div class="rule-saved-list" id="rule-saved-list"></div>
             </div>
-          </div>
-          <div class="col">
-            <div class="guide-head">进入 ClassBeat 原有编辑流程</div>
-            <ol class="guide-list">
-              <li>点击本页「复制文字」。</li>
-              <li>回到大屏，点击右上角 <b>⋯</b> → <b>编辑</b>。</li>
-              <li>进入 <b>各时段的提示语</b>。</li>
-              <li>粘贴到对应时段，保存即可。</li>
-            </ol>
-            <div class="guide-note">
-              <p>这一页只复制文字，不会写入任何数据；上一页的「确定修改」才会写入选中的时段提示语。</p>
-            </div>
-            <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
+            <aside class="copy-side">
+              <div class="copy-head">提醒栏文字预览</div>
+              <div class="copy-preview" id="copy-preview"></div>
+              <div class="copy-actions">
+                <button class="btn primary" id="btn-copy" type="button" disabled>复制文字</button>
+                <span class="copy-feedback" id="copy-feedback"></span>
+              </div>
+              <button class="btn ghost wide" id="btn-back-cover" type="button">回到封面</button>
+            </aside>
           </div>
         </div>
       </section>
@@ -270,8 +240,7 @@
   </div>
 </div>
 
-<!-- 主程序数据与存储：时段名从 RHYTHM_DATA 派生，提示语经 Store 读写（同 origin）。
-     本页只读时段列表；写入必须等教师点「确定修改」，且只改选中那一个时段。 -->
+<!-- 主程序数据与存储：提示语经 Store 读写（同 origin），写入只在教师点「确定修改」后发生。 -->
 <script src="../data.js"></script>
 <script src="../store.js"></script>
 <script src="data.js"></script>

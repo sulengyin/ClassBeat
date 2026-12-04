@@ -61,6 +61,10 @@ jobs:
       - name: 规则页交互与呈现回归
         run: node tools/test_rules_ui.js
 
+      # 按条件触发的提示语：三个条件类型 / AI 解析 / 课间覆盖缺陷回归
+      - name: 条件触发提示语回归
+        run: node tools/test_tip_rules.js
+
       # 服务端口被别的软件占了会顺延，大屏要自己找过去
       - name: 大屏找服务
         run: node tools/test_remote.js
