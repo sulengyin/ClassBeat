@@ -68,21 +68,21 @@
               </div>
               <div class="ai-setup-row">
                 <label for="ai-endpoint">服务地址</label>
-                <input type="text" id="ai-endpoint" placeholder="https://你的AI服务/v1/chat/completions">
+                <input type="text" id="ai-endpoint" placeholder="https://api.deepseek.com/chat/completions">
               </div>
               <div class="ai-setup-row">
                 <label for="ai-key">密钥</label>
-                <input type="password" id="ai-key" placeholder="教师本人提供，仅存本机">
+                <input type="password" id="ai-key" placeholder="DeepSeek 密钥，教师本人提供，仅存本机">
               </div>
               <div class="ai-setup-row">
                 <label for="ai-model">模型</label>
-                <input type="text" id="ai-model" placeholder="默认 gpt-4o-mini，可留空">
+                <input type="text" id="ai-model" placeholder="默认 deepseek-v4-flash，可留空">
               </div>
               <div class="ai-setup-foot">
                 <label class="switch"><input type="checkbox" id="ai-enable"><span></span>开启实时 AI（默认关闭）</label>
                 <button class="btn tiny ghost" id="btn-clear-key" type="button">清除密钥</button>
               </div>
-              <p class="ai-hint">密钥仅存本机，默认关闭。</p>
+              <p class="ai-hint">默认使用 DeepSeek 国内服务，密钥仅存本机，默认关闭。</p>
             </div>
           </div>
           <div class="col">

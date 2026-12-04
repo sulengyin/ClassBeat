@@ -1,6 +1,6 @@
 /* 班级规则共创实验室 · AI 分析层（BYOK 前端直连 + 预生成兜底）
    硬规则（见 docs/CLASS_RULES_P0.md 第五节）：
-   1. 不新增 Python、不碰原有服务端；浏览器原生 fetch 直连教师自备 AI 服务。
+   1. 不新增 Python、不碰原有服务端；浏览器原生 fetch 直连，默认使用国内 DeepSeek 服务（教师可改地址/模型）。
    2. 密钥教师界面输入、仅存本机 localStorage 独立键，不写死代码/仓库/安装包。
    3. 默认关闭；教师显式开启才发请求；关闭/无密钥/失败一律走兜底。
    4. 请求体只含匿名意见文本，不含任何身份信息。
@@ -22,6 +22,9 @@
     model: "classrules.ai.model"
   };
   var DEFAULT_TIMEOUT = 20000;
+  /* 默认国内服务：DeepSeek。密钥仍由教师输入、仅存本机，默认关闭；教师可自行改地址与模型。 */
+  var DEFAULT_ENDPOINT = "https://api.deepseek.com/chat/completions";
+  var DEFAULT_MODEL = "deepseek-v4-flash";
   var VALID_TYPES = ["quote", "summary", "suggest"];
   // 禁用词：羞辱、惩罚、标签化表达。出现即判输出非法，走兜底。
   var BANNED = ["笨蛋", "蠢", "差生", "罚站", "惩罚", "羞辱", "滚出去", "废物", "没救", "拖后腿"];
@@ -39,9 +42,9 @@
   function loadConfig() {
     return {
       key: lsGet(LS.key) || "",
-      endpoint: lsGet(LS.endpoint) || "",
+      endpoint: lsGet(LS.endpoint) || DEFAULT_ENDPOINT,
       enabled: lsGet(LS.enabled) === "1",
-      model: lsGet(LS.model) || ""
+      model: lsGet(LS.model) || DEFAULT_MODEL
     };
   }
   function saveConfig(cfg) {
@@ -115,7 +118,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: user }
@@ -270,7 +273,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: TIP_SYSTEM_PROMPT },
             { role: "user", content: user }
@@ -382,7 +385,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: BATCH_TIP_SYSTEM },
             { role: "user", content: user }
@@ -469,14 +472,13 @@
   /* ---------- 教师一句话 → 结构化触发条件（2026-12-03，用户新需求）----------
      教师写「每周二中午提醒大家带跳绳」，AI 输出 {match, text, description}；
      由 UI 逐条呈现给教师确认，确认前不写任何数据。
-     match.type 只有三种：each-break / before-subject / weekday-slot。
-     未配置实时 AI、超时、非法返回一律本地正则解析兜底，如实标注来源。 */
+     match.type 共六类，见 RULE_SYSTEM；未配置实时 AI、超时、非法返回一律本地正则解析兜底，如实标注来源。 */
   var RULE_SYSTEM = [
     "你是小学班级提示语的触发条件解析器。教师会写一句自然语言，说明想在什么时候出示什么提示。",
     "请解析成结构化 JSON，只输出 JSON，不要 markdown、不要解释：",
     '{"items":[{"description":"用中文复述触发时机","match":{"type":"各类型","subject":"科目名（仅 before-subject）","days":[1-5]（weekday/weekday-slot，1=周一）,"slot":"时段名（daily 可选 / weekday 可选 / weekday-slot 必填）","task":"大扫除（仅 task）"},"text":"一条不超过24字的提示语"}]}',
     "type 只能取：each-break（每个课间）、daily（每天）、weekday（每周几整天）、weekday-slot（每周几的某时段）、before-subject（每次某科课前）、task（大扫除日）。",
-    "「每周二出示提醒」这种只说星期、没说时段的，用 weekday；「每周二中午」用 weekday-slot。",
+    "只说星期、没说时段的用 weekday：「每周二出示提醒」「周二出示提醒」「星期二出示提醒」是同一个意思，都按每周重复处理，不要因为没写「每」就当成认不出。配了时段的用 weekday-slot，如「周二中午」。",
     "before-subject 必须填 subject；weekday 和 weekday-slot 必须填 days；weekday-slot 还必须填 slot；task 固定填 task=大扫除；each-break 不需要其他字段。",
     "时段名用这些规范写法：晨间自主管理、课间、大课间、眼保健操、午餐、午间、课后服务 · 第一时段、课后服务 · 第二时段、放学以后、休息日。",
     "提示语要具体可执行、语气友善，不超过 24 个汉字；禁止羞辱、惩罚、标签化表达；不出现姓名或身份信息。",
@@ -493,7 +495,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: RULE_SYSTEM },
             { role: "user", content: "教师的话：" + String(input || "") }
@@ -577,7 +579,7 @@
           "Authorization": "Bearer " + cfg.key
         },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || DEFAULT_MODEL,
           messages: [
             { role: "system", content: RULESET_SYSTEM },
             { role: "user", content: "班级约定：\n" + lines.join("\n") }

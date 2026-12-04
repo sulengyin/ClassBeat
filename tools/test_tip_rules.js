@@ -91,6 +91,23 @@ check(Tips.normalizeRule({ match: { type: "weekday" }, text: "x" }) === null,
 const tueOnly = Tips.localParseRule("每周二出示提醒");
 check(!!tueOnly && tueOnly.match.type === "weekday" && tueOnly.match.days[0] === 2,
   "本地认出「每周二出示提醒」→ 每周几整天（不再提示手动选）", JSON.stringify(tueOnly && tueOnly.match));
+
+/* 用户反馈「周二」认不出、「每周二」才认得出太死板：省略「每」的口语写法都要认得出 */
+const bareTue = Tips.localParseRule("周二出示提醒");
+check(!!bareTue && bareTue.match.type === "weekday" && bareTue.match.days[0] === 2,
+  "本地认出「周二出示提醒」（省略「每」）", JSON.stringify(bareTue && bareTue.match));
+const bareTueSlot = Tips.localParseRule("周二中午带跳绳");
+check(!!bareTueSlot && bareTueSlot.match.type === "weekday-slot" && bareTueSlot.match.days[0] === 2 && bareTueSlot.match.slot === "午间",
+  "本地认出「周二中午带跳绳」（省略「每」）", JSON.stringify(bareTueSlot && bareTueSlot.match));
+const xingqi = Tips.localParseRule("星期四课间队列整齐");
+check(!!xingqi && xingqi.match.type === "weekday-slot" && xingqi.match.days[0] === 4 && xingqi.match.slot === "课间",
+  "本地认出「星期四课间」", JSON.stringify(xingqi && xingqi.match));
+const everyXingqi = Tips.localParseRule("每星期三提醒大家带水杯");
+check(!!everyXingqi && everyXingqi.match.type === "weekday" && everyXingqi.match.days[0] === 3,
+  "本地认出「每星期三」", JSON.stringify(everyXingqi && everyXingqi.match));
+const numDay = Tips.localParseRule("周4放学以后排队");
+check(!!numDay && numDay.match.type === "weekday-slot" && numDay.match.days[0] === 4 && numDay.match.slot === "放学以后",
+  "本地认出数字写法「周4」", JSON.stringify(numDay && numDay.match));
 const everyDay = Tips.localParseRule("每天午间安静休息");
 check(!!everyDay && everyDay.match.type === "daily" && everyDay.match.slot === "午间",
   "本地认出「每天午间」→ 每天+时段", JSON.stringify(everyDay && everyDay.match));
@@ -99,6 +116,11 @@ check(!!cleanDay && cleanDay.match.type === "task", "本地认出「大扫除日
   JSON.stringify(cleanDay && cleanDay.match));
 
 /* ---------- 3. AI 解析接口与兜底 ---------- */
+/* 默认 AI 服务必须是国内 DeepSeek：界面与请求里不再出现国外服务信息 */
+const defCfg = AI.loadConfig();
+check(defCfg.endpoint.indexOf("api.deepseek.com") >= 0 && defCfg.model.indexOf("deepseek") === 0,
+  "默认 AI 服务/模型为国内 DeepSeek", JSON.stringify(defCfg));
+
 const realFetch = global.fetch;
 function withFetch(fn, cfg) {
   global.fetch = fn;

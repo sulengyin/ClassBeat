@@ -258,16 +258,18 @@
       m = { type: "each-break" };
       rest = s.replace(/每个?课间/g, "");
     } else {
-      var wd = s.match(/每周([一二三四五1-5])/);
+      /* 教师口语常省略「每」：「周二」「星期二」「每星期三」「周4」都按每周重复处理，
+         不必写全「每周二」才认得出。匹配整段前缀，避免把「每」留在提示语里。 */
+      var wd = s.match(/(每星期|每周|星期|周)([一二三四五1-5])/);
       if (wd) {
         var map = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5 };
-        var d = map[wd[1]] || Number(wd[1]);
+        var d = map[wd[2]] || Number(wd[2]);
         var sm = s.match(SLOT_WORD);
         if (sm) {
           m = { type: "weekday-slot", days: [d], slot: canonicalSlot(sm[1]) };
           rest = s.replace(wd[0], "").replace(sm[0], "");
         } else {
-          /* 「每周二出示提醒」没写时段：整天都出示，不再判为认不出 */
+          /* 只说星期、没说时段：整天都出示，不再判为认不出 */
           m = { type: "weekday", days: [d] };
           rest = s.replace(wd[0], "");
         }
