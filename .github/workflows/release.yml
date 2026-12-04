@@ -227,9 +227,12 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           for i in 1 2 3 4 5 6; do
+            # grep/head/sed 任一段没匹配时返回 1；GitHub 的 shell: bash 默认带
+            # -eo pipefail，会让整条管道非零、set -e 提前退出把这一步误报为失败。
+            # 末尾 || true 吞掉非零，让回读真正变成非阻断的「只记录、不失败」。
             got=$(curl -sL --max-time 20 \
               "https://ghfast.top/https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" \
-              | grep -o '"version": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+              | grep -o '"version": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)
             echo "第 $i 次：加速域名上的清单版本 = ${got:-（取不到）}"
             if [ "$got" = "$version" ]; then
               echo "::notice::加速域名已指向 v$version，客户端点检查更新即可拿到"

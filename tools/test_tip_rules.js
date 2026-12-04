@@ -120,6 +120,12 @@ check(!!cleanDay && cleanDay.match.type === "task", "本地认出「大扫除日
 const defCfg = AI.loadConfig();
 check(defCfg.endpoint.indexOf("api.deepseek.com") >= 0 && defCfg.model.indexOf("deepseek") === 0,
   "默认 AI 服务/模型为国内 DeepSeek", JSON.stringify(defCfg));
+const baseReq = AI.buildTipRequest(["课间慢慢走"], "课间", "", { key: "k", endpoint: "https://api.deepseek.com" });
+check(baseReq.url === "https://api.deepseek.com/chat/completions",
+  "base 地址自动补 /chat/completions", baseReq.url);
+const fullReq = AI.buildTipRequest(["课间慢慢走"], "课间", "", { key: "k", endpoint: "https://api.example/v1/chat/completions" });
+check(fullReq.url === "https://api.example/v1/chat/completions",
+  "完整 chat 地址保持原样", fullReq.url);
 
 const realFetch = global.fetch;
 function withFetch(fn, cfg) {
