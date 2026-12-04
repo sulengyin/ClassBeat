@@ -23,7 +23,7 @@
   };
   var DEFAULT_TIMEOUT = 20000;
   /* 默认国内服务：DeepSeek。密钥仍由教师输入、仅存本机，默认关闭；教师可自行改地址与模型。 */
-  var DEFAULT_ENDPOINT = "https://api.deepseek.com/chat/completions";
+  var DEFAULT_ENDPOINT = "https://api.deepseek.com";
   var DEFAULT_MODEL = "deepseek-v4-flash";
   var VALID_TYPES = ["quote", "summary", "suggest"];
   // 禁用词：羞辱、惩罚、标签化表达。出现即判输出非法，走兜底。
@@ -54,6 +54,14 @@
     lsSet(LS.enabled, cfg.enabled ? "1" : "0");
   }
   function clearKey() { lsSet(LS.key, ""); }
+
+  /* 服务地址既可以是 base 地址（界面占位符 https://api.deepseek.com），也可以是
+     完整的 chat 地址；统一补成 /chat/completions，避免老师照占位符填了却请求失败。 */
+  function endpointUrl(cfg) {
+    var s = String((cfg && cfg.endpoint) || "").trim().replace(/\/+$/, "");
+    if (!s) return "";
+    return /\/chat\/completions$/.test(s) ? s : s + "/chat/completions";
+  }
 
   /* ---------- 兜底数据 ---------- */
   function fallback() {
@@ -110,7 +118,7 @@
     }).filter(function (s) { return s.length > 2; });
     var user = "以下是同学的匿名意见，请按系统要求输出 JSON：\n" + texts.join("\n");
     return {
-      url: cfg.endpoint,
+      url: endpointUrl(cfg),
       options: {
         method: "POST",
         headers: {
@@ -265,7 +273,7 @@
       "请输出一条改写后的时段提示语（纯文本，不超过 40 字）："
     ].join("\n");
     return {
-      url: cfg.endpoint,
+      url: endpointUrl(cfg),
       options: {
         method: "POST",
         headers: {
@@ -377,7 +385,7 @@
       "请输出 JSON："
     ].join("\n");
     return {
-      url: cfg.endpoint,
+      url: endpointUrl(cfg),
       options: {
         method: "POST",
         headers: {
@@ -487,7 +495,7 @@
 
   function buildRuleRequest(input, cfg) {
     return {
-      url: cfg.endpoint,
+      url: endpointUrl(cfg),
       options: {
         method: "POST",
         headers: {
@@ -571,7 +579,7 @@
   function buildRuleSetRequest(rules, cfg) {
     var lines = (rules || []).map(function (r) { return String(r || "").trim(); }).filter(Boolean);
     return {
-      url: cfg.endpoint,
+      url: endpointUrl(cfg),
       options: {
         method: "POST",
         headers: {
