@@ -42,6 +42,12 @@ check(/AI\.generateRuleSet\(tipRules\(\), state\.ai\)/.test(appJs),
 check(!/id="tip-batch-list"|id="tip-feedback"|class="tip-note"/.test(html),
   "固定时段短句区与长说明已移除");
 
+/* 星期按钮显示汉字一~五，不用数字 1~5（老师读起来更直观） */
+check(/var glyph = label\.replace\(\/\^周\/, ""\)/.test(appJs),
+  "星期按钮标签由「周一…周五」去前缀得到汉字");
+check(!/el\("button", "rule-day"[^;]*String\(day\)/.test(appJs),
+  "星期按钮不再渲染数字 1~5");
+
 /* 第 6/7 页合并：同一页完成提醒时间与提醒内容，复制改作同页右侧兜底 */
 const page6 = (html.match(/<section class="page" data-page="6"[\s\S]*?<\/section>/) || [""])[0];
 check((html.match(/<section class="page"/g) || []).length === 6, "页面由 7 页合并为 6 页");
@@ -75,6 +81,8 @@ check(Tips.describeSlot("午餐").key === "lunch" && Tips.describeSlot("眼保�
   "不同时段有不同稳定 key");
 check(Tips.describeSlot("自定义时段").key.indexOf("slot_") === 0, "未登记时段有 fallback key");
 check(Object.keys(Tips.SLOT_META).length >= 10, "至少 10 个时段有规范表达（不是只有 3 个）");
+check(Tips.WEEKDAYS.map(function (w) { return w.replace(/^周/, ""); }).join("") === "一二三四五",
+  "星期按钮汉字映射为一二三四五");
 
 const long = Tips.shortenTip("请大家排队取餐不要拥挤不要说话不要奔跑注意保持安静和整洁，这是一句很长的话");
 check(long.length <= 24, "长段话压到 ≤24 字（大屏不铺满）");

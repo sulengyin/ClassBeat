@@ -467,7 +467,10 @@
         var daysBox = el("div", "rule-days");
         (Tips ? Tips.WEEKDAYS : []).forEach(function (label, i) {
           var day = i + 1;
-          var b = el("button", "rule-day" + ((draft.match.days || []).indexOf(day) >= 0 ? " on" : ""), String(day));
+          /* 星期按钮显示汉字一~五，不用数字 1~5（老师读起来更直观）。
+             Tips.WEEKDAYS 是「周一…周五」，去掉前缀即得「一…五」。 */
+          var glyph = label.replace(/^周/, "");
+          var b = el("button", "rule-day" + ((draft.match.days || []).indexOf(day) >= 0 ? " on" : ""), glyph);
           b.type = "button";
           b.addEventListener("click", function () {
             var arr = draft.match.days || (draft.match.days = []);
