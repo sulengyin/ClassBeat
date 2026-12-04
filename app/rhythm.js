@@ -201,9 +201,12 @@
     }
     return false;
   }
-  function tipRuleText(opts, day, b, card) {
+  /* 同时命中的规则可能不止一条，全部收回来交给便利贴轮播。
+     不再只取第一条——老师写了「每个课间」和「每次数学课前」时，
+     两条都该被看见，但不能堆在一屏里，所以由屏幕端逐条放。 */
+  function tipRuleTexts(opts, day, b, card) {
     var rules = opts && opts.texts && opts.texts.tipRules;
-    if (!Array.isArray(rules) || !rules.length) return "";
+    if (!Array.isArray(rules) || !rules.length) return [];
     var next = (card._next && card._next.subject) ||
       (card._ctx && card._ctx.next && card._ctx.next.subject) || "";
     /* 大扫除日：午间预设为 clean（午间规则 weekRule 的「2:clean」）。
@@ -211,12 +214,16 @@
     var isCleanDay = !!(day.noon && day.noon.preset === "clean");
     var ctx = { type: b.type, name: b.name || "", weekday: day.weekday,
                 nextSubject: next, isCleanDay: isCleanDay };
+    var out = [];
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       if (!r || r.enabled === false) continue;
-      if (matchTipRule(r, ctx)) return String(r.text || "").trim();
+      if (matchTipRule(r, ctx)) {
+        var t = String(r.text || "").trim();
+        if (t) out.push(t);
+      }
     }
-    return "";
+    return out;
   }
 
   function morningReminder(opts, day) {
@@ -443,12 +450,13 @@
     }
 
     /* 条件规则优先级最高：教师明确设的「每个课间 / 某科课前 / 每周几某时段」
-       覆盖固定时段提示语与系统默认文案。mark 让屏上知道这句来自规则，
-       准备窗口（有下一节）时也不再让位。 */
-    var ruleTip = tipRuleText(opts, day, b, card);
-    if (ruleTip) {
-      card.note = ruleTip;
-      card.ruleTip = ruleTip;
+       覆盖固定时段提示语与系统默认文案，准备窗口（有下一节）时也不再让位。
+       命中的全部规则交给便利贴轮播；card.ruleTip 留作首条，兼容既有断言。 */
+    var ruleTips = tipRuleTexts(opts, day, b, card);
+    if (ruleTips.length) {
+      card.ruleTips = ruleTips;
+      card.ruleTip = ruleTips[0];
+      card.note = ruleTips[0];
     }
 
     return card;

@@ -364,12 +364,14 @@ body[data-focus="countdown"] .hero-main{color:var(--accent)}
   background:rgba(255,255,255,.55);border:.2vmin solid rgba(58,42,30,.18);
   border-radius:.4vmin;
 }
-.sticky-head{display:flex;align-items:center;justify-content:space-between;gap:1vmin;
-  font-size:2.6vmin;font-weight:900;letter-spacing:.08em}
-.sticky-from{flex:none;font-size:1.9vmin;font-weight:700;letter-spacing:0;
-  padding:.3vmin 1vmin;border:.24vmin solid rgba(49,35,26,.38);border-radius:1vmin}
-.sticky-text{margin-top:1.6vmin;font-size:3.5vmin;font-weight:800;line-height:1.45;
-  overflow-wrap:anywhere}
+/* 便利贴只留一个固定标题「规则共创」+ 一句正文：不标来源，
+   把篇幅全留给正文，字号放到教室后排也看得清。
+   多条规则时由 screen.js 逐条轮播，这里只负责切换时的淡入。 */
+.sticky-head{font-size:2.4vmin;font-weight:900;letter-spacing:.08em;margin-bottom:.9vmin}
+.sticky-text{font-size:5.2vmin;font-weight:800;line-height:1.4;
+  overflow-wrap:anywhere;min-height:7.3vmin;display:flex;align-items:center}
+.sticky-line{animation:sticky-line-in .5s var(--e-out)}
+@keyframes sticky-line-in{from{opacity:0;transform:translateY(.8vmin)}to{opacity:1;transform:none}}
 @keyframes sticky-in{
   from{opacity:0;transform:translateY(-1.6vmin) rotate(-1.1deg) scale(.96)}
   to{opacity:1;transform:rotate(-1.1deg)}
@@ -1383,7 +1385,7 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 <!-- 时段提示语：独立便利贴，贴在右侧留白处。内容由 screen.js 从时段卡 note 同步 -->
 <div class="stage-sticky" id="stageSticky">
   <span class="sticky-tape" aria-hidden="true"></span>
-  <div class="sticky-head"><b>本时段约定</b><span class="sticky-from">规则共创</span></div>
+  <div class="sticky-head"><b>规则共创</b></div>
   <div class="sticky-text" id="stageStickyText"></div>
 </div>
 

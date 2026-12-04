@@ -49,12 +49,12 @@ check(s.items.length === 0, "上课期间不再列准备清单（清单在课前
 
 s = at("2026-11-05", "11:10");
 check(s.kind === "break" && s.sub === "下一节 书法", "课间提示下一节书法", s.sub);
-check(s.items.indexOf("墨汁") >= 0, "书法要带的墨汁在课间开头就列出来");
+check(s.items.indexOf("书法练习册") >= 0, "书法要带的书法练习册在课间开头就列出来");
 check(s.countdown.visible && s.countdown.text.indexOf("还有") === 0,
   "课间倒计时（距上课）", s.countdown.text);
 
 s = at("2026-11-05", "10:18");
-check(s.kind === "break" && s.items.length === 2 && s.items[0] === "英语书",
+check(s.kind === "break" && s.items.length === 1 && s.items[0] === "英语书",
   "课间第一秒就列下一节要带的清单（不再分 level）",
   s.items.join("、") || "空");
 check(s.lines.length === 2 && s.lines[0].items.join("/") === "喝水/上厕所",
@@ -67,7 +67,7 @@ check(s.items.length > 0, "课间最后 1 分钟清单仍然在", s.items.join("
 
 /* 早读 8:10 下课 → 8:10 立刻切到第一节课的准备清单 */
 s = at("2026-11-05", "08:10");
-check(s.kind === "break" && s.items.length === 3 && s.note.indexOf("现在就摆好") >= 0,
+check(s.kind === "break" && s.items.length === 2 && s.note.indexOf("现在就摆好") >= 0,
   "08:10 早读一结束就投放第一节的用品", s.kind + " / " + s.items.join("、"));
 s = at("2026-11-05", "08:20");
 check(s.kind === "class" && s.title.indexOf("第 1 节") === 0 && s.items.length === 0,
@@ -141,7 +141,7 @@ check(!s.sub, "提前量 10 分钟时同一时刻还不提示", s.sub || "空");
 
 /* 第二行的清单跟科目走，且老师改过的词要顶掉默认 */
 s = at("2026-11-05", "11:10");
-check(s.lines[1].items.indexOf("墨汁") >= 0, "课间第二行列出书法要带的东西",
+check(s.lines[1].items.indexOf("书法练习册") >= 0, "课间第二行列出书法练习册",
   s.lines[1].items.join("、"));
 
 s = at("2026-11-05", "10:18", {
@@ -462,6 +462,28 @@ if (firstBlock) {
   check(bothNames.indexOf("路队长") >= 0 && bothNames.indexOf("班牌") >= 0,
     "常驻岗位与日常岗位同段时，两者都显示（常驻不被日常挤掉）",
     bothNames.join("、"));
+}
+
+/* 便利贴只承载纯提示：不挂来源角标；同时命中多条规则时整组返回供轮播 */
+{
+  const day = RT.day("2026-11-05");
+  const at = (hhmm, opts) => { const p = hhmm.split(":").map(Number); return R.stateAt(day, p[0] * 60 + p[1], opts || {}); };
+  const after = at("16:00");
+  check(after.note === "按老师安排，不擅自离开教室" && after.noteSource === undefined,
+    "作息表自带 tip 照常显示，便利贴不再挂来源角标", String(after.noteSource));
+  const multi = at("10:20", { texts: { tipRules: [
+    { id: "a", match: { type: "each-break" }, text: "慢慢走" },
+    { id: "b", match: { type: "each-break" }, text: "喝水" }
+  ] } });
+  check(Array.isArray(multi.ruleTips) && multi.ruleTips.length === 2 &&
+        multi.ruleTips[0] === "慢慢走" && multi.ruleTips[1] === "喝水" &&
+        multi.ruleTip === "慢慢走",
+    "同一时段命中多条规则时整组返回供轮播，首条仍兼容 ruleTip", JSON.stringify(multi.ruleTips));
+  const one = at("09:20", { texts: { tipRules: [
+    { id: "r", match: { type: "before-subject", subject: "数学" }, text: "拿草稿本" }
+  ] } });
+  check(one.ruleTips && one.ruleTips.length === 1 && one.note === "拿草稿本",
+    "单条规则仍只返回一条", JSON.stringify(one.ruleTips));
 }
 
 console.log("\n" + pass + "/" + (pass + fail) + " 通过");

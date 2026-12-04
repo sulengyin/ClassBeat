@@ -153,9 +153,18 @@
   function contentFor(content, subject) {
     if (!subject) return null;
     var list = content || [];
+    var Sub = (typeof self !== "undefined" && self.Subjects) ||
+      (typeof globalThis !== "undefined" && globalThis.Subjects) || null;
+    var want = Sub && Sub.key ? Sub.key(subject) : null;
     for (var i = 0; i < list.length; i += 1) {
       var s = list[i];
-      if ((s.labels || []).indexOf(subject) >= 0) {
+      /* 先精确匹配标签，再用归一键兜底：老师写「体育」而清单标签是
+         「体育一/二/三」时也能找到，避免调课后带的物品突然变空。 */
+      var hit = (s.labels || []).indexOf(subject) >= 0;
+      if (!hit && want && Sub && Sub.same) {
+        hit = (s.labels || []).some(function (lab) { return Sub.same(lab, subject); });
+      }
+      if (hit) {
         return {
           key: s.key,
           level: s.level,
@@ -596,6 +605,9 @@
        优先级顺序迟早不一样（曾经就是：面板先看 peopleMap，引擎先看
        groups，同一个岗位两处显示不同的人）。 */
     resolvePeople: resolvePeople,
+    /* 科目 → 准备清单的派生函数。调课覆盖也要用它重算 prep，
+       否则「科目变了、带的书没变」。单一来源，避免引擎和覆盖各写一套。 */
+    contentFor: contentFor,
     nameList: nameList,
     t2m: t2m,
     m2t: m2t,

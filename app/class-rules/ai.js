@@ -24,7 +24,8 @@
   var DEFAULT_TIMEOUT = 20000;
   /* 默认国内服务：DeepSeek。密钥仍由教师输入、仅存本机，默认关闭；教师可自行改地址与模型。 */
   var DEFAULT_ENDPOINT = "https://api.deepseek.com";
-  var DEFAULT_MODEL = "deepseek-v4-flash";
+  /* 官方当前模型名；旧名 deepseek-v4-flash 仍可调用但对应模型已下线，统一用新名。 */
+  var DEFAULT_MODEL = "deepseek-flash";
   var VALID_TYPES = ["quote", "summary", "suggest"];
   // 禁用词：羞辱、惩罚、标签化表达。出现即判输出非法，走兜底。
   var BANNED = ["笨蛋", "蠢", "差生", "罚站", "惩罚", "羞辱", "滚出去", "废物", "没救", "拖后腿"];
@@ -54,6 +55,20 @@
     lsSet(LS.enabled, cfg.enabled ? "1" : "0");
   }
   function clearKey() { lsSet(LS.key, ""); }
+
+  /* 把兜底原始错误翻成老师能看懂的一句话：HTTP 401/402/403、超时、断网、
+     返回格式不符是最常见的几类，避免界面只写「不可用」让人反复试却不知原因。 */
+  function friendlyError(err) {
+    var s = String(err || "");
+    if (/401|unauthorized|invalid.*key|authentication/i.test(s)) return "密钥无效或已过期";
+    if (/402|insufficient|balance|余额/i.test(s)) return "账户余额不足";
+    if (/403|forbidden/i.test(s)) return "无权限访问该服务";
+    if (/429|rate.?limit|too many/i.test(s)) return "请求太频繁，稍后再试";
+    if (/abort|timeout|超时/i.test(s)) return "连接超时，请检查网络";
+    if (/fetch failed|failed to fetch|networkerror|enotfound|econn/i.test(s)) return "连不上服务，请检查网络或地址";
+    if (/输出校验失败|返回内容不是合法/i.test(s)) return "AI 返回内容不合要求，已改用示范数据";
+    return s.length > 30 ? s.slice(0, 30) + "…" : s;
+  }
 
   /* 服务地址既可以是 base 地址（界面占位符 https://api.deepseek.com），也可以是
      完整的 chat 地址；统一补成 /chat/completions，避免老师照占位符填了却请求失败。 */
@@ -678,6 +693,8 @@
     parsePayload: parsePayload,
     fallback: fallback,
     analyze: analyze,
+    friendlyError: friendlyError,
+    endpointUrl: endpointUrl,
     TIP_MAX: TIP_MAX,
     buildTipRequest: buildTipRequest,
     validateTipText: validateTipText,

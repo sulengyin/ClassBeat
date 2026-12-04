@@ -254,20 +254,55 @@
   /* 时段提示语（含规则共创写入的 tips）只在右侧便利贴出现一次。
      准备窗口里「下一节」优先、紧急通知接管整块主区时，便利贴都让位。 */
   function stickyTip(s, urgent) {
-    if (urgent) return "";
-    /* 条件规则（如「每次数学课前」）本来就该在准备窗口出现，不让位 */
-    var rule = String(s.ruleTip || "").trim();
-    if (rule) return rule;
-    if (s._next) return "";
+    if (urgent) return [];
+    /* 条件规则（如「每次数学课前」）本来就该在准备窗口出现，不让位。
+       可能同时命中多条，整组交给便利贴逐条轮播，而不是只摆第一条。 */
+    var rules = s.ruleTips;
+    if (rules && rules.length) return rules;
+    if (s._next) return [];
     var t = String(s.note || "").trim();
     if (!t && s.kind === "closed") t = "整理好书包，明天见";
-    return t;
+    return t ? [t] : [];
   }
 
-  function renderSticky(text) {
+  /* 便利贴标题固定「规则共创」，正文只放纯提示：不标来源，字号全部让给正文。
+     多条规则逐条轮播；屏幕每秒重绘会走到这里，用内容签名挡掉无变化的
+     重建，否则轮播每隔一秒就被重置，老师永远只读到第一条。 */
+  var stickyRotate = { sig: null, lines: [], idx: 0, timer: null, node: null };
+  function renderSticky(lines) {
     if (!el.stageSticky) return;
-    setText(el.stageStickyText, text);
-    el.stageSticky.classList.toggle("show", !!text);
+    var list = (Array.isArray(lines) ? lines : []).map(function (x) {
+      return String(x == null ? "" : x).trim();
+    }).filter(Boolean);
+    var sig = list.join("\u0001");
+    if (stickyRotate.sig === sig) return;
+    stickyRotate.sig = sig;
+    if (stickyRotate.timer) { clearInterval(stickyRotate.timer); stickyRotate.timer = null; }
+    var host = el.stageStickyText;
+    host.textContent = "";
+    stickyRotate.node = null;
+    if (!list.length) { el.stageSticky.classList.remove("show"); return; }
+
+    var line = document.createElement("div");
+    line.className = "sticky-line";
+    line.textContent = list[0];
+    host.appendChild(line);
+    stickyRotate.node = line;
+    stickyRotate.lines = list;
+    stickyRotate.idx = 0;
+    el.stageSticky.classList.add("show");
+
+    if (list.length > 1) {
+      stickyRotate.timer = setInterval(function () {
+        var n = stickyRotate.node;
+        if (!n) return;
+        stickyRotate.idx = (stickyRotate.idx + 1) % stickyRotate.lines.length;
+        n.textContent = stickyRotate.lines[stickyRotate.idx];
+        n.classList.remove("sticky-line");
+        void n.offsetWidth;
+        n.classList.add("sticky-line");
+      }, 5200);
+    }
   }
 
   function durText(range) {
@@ -638,7 +673,8 @@
     /* 现算，不再从预生成的 days 里查：改作息、跨午夜都不需要重新打包 */
     var raw = RT ? RT.day(key) : null;
     var ov = S.getDayOverride(key);
-    var day = raw ? S.applyOverrides(raw, ov) : null;
+    /* 传 content：调课改科目后按新科目重算准备清单，带的书跟着变 */
+    var day = raw ? S.applyOverrides(raw, ov, RT ? RT.config().content : null) : null;
     /* applyOverrides 在没有覆盖时返回的是运行时缓存本身，不能就地改 */
     if (day && day === raw) day = S.clone(raw);
     if (day) applyTexts(day);
@@ -686,7 +722,7 @@
     /* 倒计时用滚轮，数字自己动；sig 里不放秒数，否则每秒重播一次入场动画 */
     var sig = [s.kind, s.title, s.focus, isTicker ? "cd" : "", urgent ? 1 : 0,
                urgent ? notice.text : "", s.items.length, s.hints.length,
-               s.note, s.ruleTip, s.range].join("|");
+               s.note, (s.ruleTips || []).join("~"), s.range].join("|");
 
     /* 顶栏状态词 */
     var band = urgent ? "紧急通知" : bandText(s);

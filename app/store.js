@@ -144,7 +144,10 @@
   }
 
   /* 把覆盖套到当天数据上，返回新对象，不改原始数据 */
-  function applyOverrides(day, ov) {
+  /* content 是科目→准备清单的配置（RT.config().content）。调课改了 subject 后，
+     必须按新科目重算 prep——否则「科目变了、带的书没变」，老师每次都要手改。
+     派生只用 Schedule.contentFor 这一个来源，和引擎算原发性课表同一套规则。 */
+  function applyOverrides(day, ov, content) {
     if (!day || !ov) return day;
     var out = clone(day);
 
@@ -153,7 +156,11 @@
         if (b.type !== "class") return;
         var L = ov.lessons[b.periodNo];
         if (!L) return;
-        if (L.subject) b.subject = L.subject;
+        if (L.subject) {
+          b.subject = L.subject;
+          var Sch = root.Schedule;
+          if (Sch && Sch.contentFor) b.prep = Sch.contentFor(content, L.subject);
+        }
         /* 老师名也走同一个归一：历史覆盖里可能存着对象，
            以前原样赋给 b.teacher，屏上就是 [object Object]。 */
         if (L.teacher !== undefined) b.teacher = personNameOf(L.teacher) || null;

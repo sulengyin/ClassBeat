@@ -56,7 +56,7 @@ const objSlot = Tips.mergeTipTexts(before, "晨间自主管理", "新句子");
 check(objSlot["晨间自主管理"].default === "新句子" && objSlot["晨间自主管理"]["4"] === "今天交回执", "对象形态只改 default");
 
 /* ---------- 4. AI 请求：只含规则文字与时段名，密钥只在 header ---------- */
-const cfg = { enabled: true, key: "sk-secret", endpoint: "https://api.example/v1/chat/completions", model: "deepseek-v4-flash" };
+const cfg = { enabled: true, key: "sk-secret", endpoint: "https://api.example/v1/chat/completions", model: "deepseek-flash" };
 const rules = ["课间走廊慢慢走，不奔跑", "玩游戏控制声音，不影响别人"];
 const req = AI.buildTipRequest(rules, "课间", "靠右行走", cfg);
 const body = JSON.parse(req.options.body);
@@ -67,6 +67,15 @@ check(body.messages[1].content.indexOf("课间") >= 0 && body.messages[1].conten
   "请求含时段名与当前提示语");
 check(body.messages[1].content.indexOf("走廊慢慢走") >= 0, "请求含共同约定原文");
 check(body.messages[0].content.indexOf("只输出一句话纯文本") >= 0, "system prompt 要求纯文本短句");
+
+/* 兜底原因必须能被老师看懂：之前界面只显示来源，填了密钥失败也无从判断 */
+check(AI.friendlyError("HTTP 401") === "密钥无效或已过期", "401 译为密钥无效");
+check(AI.friendlyError("HTTP 402 insufficient balance") === "账户余额不足", "402 译为余额不足");
+check(AI.friendlyError("abort") === "连接超时，请检查网络", "超时译为检查网络");
+check(AI.friendlyError("fetch failed") === "连不上服务，请检查网络或地址", "断网译为检查网络或地址");
+check(AI.friendlyError("输出校验失败: plans 必须恰好 3 个").indexOf("AI 返回内容不合要求") === 0, "格式不符译为返回内容不合要求");
+check(AI.endpointUrl({ endpoint: "https://api.deepseek.com" }) === "https://api.deepseek.com/chat/completions",
+  "base 地址自动补对话路径");
 
 /* ---------- 5. 输出校验与本地兜底 ---------- */
 check(AI.validateTipText("走廊慢慢走，不追逐").ok, "合法短句通过");

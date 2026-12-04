@@ -12,7 +12,7 @@ function loadBrowserScript(f) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   new Function("module", "exports", "require", "self", code)(undefined, undefined, undefined, global);
 }
-["app/data.js", "app/engine/schedule.js", "app/rhythm.js", "app/pinyin.js", "app/store.js", "app/runtime.js"].forEach(loadBrowserScript);
+["app/data.js", "app/engine/schedule.js", "app/subjects.js", "app/rhythm.js", "app/pinyin.js", "app/store.js", "app/runtime.js"].forEach(loadBrowserScript);
 
 const D = global.window.RHYTHM_DATA;
 const RT = global.window.Runtime;
@@ -58,6 +58,21 @@ check(p4.subject === "自习" && p4.teacher === "代课老师", "调课：第 4 
 check(p5.subject === p5raw.subject, "第 5 节不受影响", p5.subject);
 check(thu.timeline.filter(b => b.type === "class" && b.periodNo === 4)[0].subject === "书法",
   "原数据没被改动（纯函数）");
+
+/* 调课联动：改科目后准备清单要按新科目重算（曾漏改，老师每次手改物品）。
+   content 来自 RT.config().content，和引擎算原发性课表同一套派生。 */
+const content = RT.config().content;
+const ovMath = S.applyOverrides(thu, { lessons: { 3: { subject: "数学" } } }, content);
+const p3math = ovMath.timeline.filter(b => b.type === "class" && b.periodNo === 3)[0];
+check(p3math.subject === "数学" && p3math.prep && p3math.prep.items.indexOf("补充习题") >= 0 &&
+      p3math.prep.items.indexOf("数学本") >= 0,
+  "调成数学：准备清单跟着变成数学书/补充习题/数学本", JSON.stringify(p3math.prep && p3math.prep.items));
+const ovPE = S.applyOverrides(thu, { lessons: { 3: { subject: "体育" } } }, content);
+const p3pe = ovPE.timeline.filter(b => b.type === "class" && b.periodNo === 3)[0];
+check(p3pe.prep && p3pe.prep.items.indexOf("运动鞋") >= 0,
+  "调成体育：归一键让「体育」匹配「体育一/二/三」标签", JSON.stringify(p3pe.prep && p3pe.prep.items));
+const p4unchanged = ovMath.timeline.filter(b => b.type === "class" && b.periodNo === 4)[0];
+check(p4unchanged.subject === "书法", "联动只影响被调的那节，其他节不变");
 
 /* ---------- 覆盖：换人只动那条岗位 ---------- */
 const tue = RT.day("2026-11-10");

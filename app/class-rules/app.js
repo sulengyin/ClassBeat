@@ -37,7 +37,6 @@
     return e;
   }
   function uid() { return "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-
   /* ---------- AI 配置（委托 ai.js，与 rhythm.* 隔离） ---------- */
   function loadAiConfig() {
     var cfg = AI ? AI.loadConfig() : { key: "", endpoint: "", enabled: false, model: "" };
@@ -177,7 +176,16 @@
     } else if (m && !m.isDemo) {
       st.textContent = "实时 AI"; st.className = "analysis-status live";
     } else if (m && m.isDemo) {
-      st.textContent = m.source || "示范数据"; st.className = "analysis-status demo";
+      st.textContent = m.source || "示范数据";
+      /* 兜底原因必须让老师看见：之前只显示来源，填了密钥仍失败时无从判断是
+         密钥、余额、网络还是 AI 返回格式，只能反复试。error 原文放 title 备查。 */
+      if (m.error) {
+        st.textContent += " · " + (AI && AI.friendlyError ? AI.friendlyError(m.error) : String(m.error).slice(0, 30));
+        st.title = String(m.error);
+      } else {
+        st.removeAttribute("title");
+      }
+      st.className = "analysis-status demo";
     } else {
       st.textContent = "尚未分析"; st.className = "analysis-status";
     }
