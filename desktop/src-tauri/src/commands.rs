@@ -47,9 +47,12 @@ pub fn open_screen_window(app: AppHandle) {
 /// 与本窗口的 `set_fullscreen` 互不同步（2026-12-03 真机 bug）。
 #[tauri::command]
 pub fn screen_fullscreen_state(app: AppHandle) -> bool {
-    app.get_webview_window("screen")
+    let on = app
+        .get_webview_window("screen")
         .and_then(|w| w.is_fullscreen().ok())
-        .unwrap_or(true)
+        .unwrap_or(true);
+    logging::info(&format!("查询大屏全屏状态：{on}"));
+    on
 }
 
 /// 切换大屏窗口的 OS 级全屏，返回切换后的真实状态。

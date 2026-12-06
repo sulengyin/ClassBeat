@@ -39,18 +39,51 @@
     el.btnFull.title = label;
   }
 
+  /* IPC 不可用时的兜底：窗口铺满屏幕就当全屏。
+     2026-12-06 复盘：Tauri 2 的自定义命令必须在 capability 里逐条授权，
+     漏配时 invoke 直接 reject；旧代码 catch 里什么都不做，fullOn 停在 null，
+     按钮文字永远停在 HTML 里的静态「全屏」。这里保证任何分支都落到确定值。 */
+  function fillsScreen() {
+    try {
+      var sw = root.screen ? root.screen.width : 0;
+      var sh = root.screen ? root.screen.height : 0;
+      return sw > 0 && sh > 0 &&
+        root.outerWidth >= sw - 4 && root.outerHeight >= sh - 4;
+    } catch (e) { return false; }
+  }
+  function fallbackFull() {
+    return !!document.fullscreenElement || fillsScreen();
+  }
+
   /* 读一次窗口真实全屏状态并回写按钮。菜单展开时必调——按钮文字是状态的
      展示面，不能只在"点按钮"这个写入时点更新（2026-12-06 复发根因①）。 */
   function queryFull() {
     var p = tauriInvoke("screen_fullscreen_state");
-    if (p) {
-      p.then(function (on) {
-        if (typeof on === "boolean") { fullOn = on; paintFull(); }
-      }).catch(function () { });
-    } else {
-      fullOn = !!document.fullscreenElement;
+    if (!p) {
+      fullOn = fallbackFull();
       paintFull();
+      return;
     }
+    var settled = false;
+    var timer = root.setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      fullOn = fallbackFull();
+      paintFull();
+    }, 600);
+    p.then(function (on) {
+      if (settled) return;
+      settled = true;
+      root.clearTimeout(timer);
+      fullOn = (typeof on === "boolean") ? on : fallbackFull();
+      paintFull();
+    }).catch(function () {
+      if (settled) return;
+      settled = true;
+      root.clearTimeout(timer);
+      fullOn = fallbackFull();
+      paintFull();
+    });
   }
 
   /* 没有 IPC 时（单文件版 / 浏览器预览）才走 DOM API，且吞掉失败 Promise 的 rejection。 */
@@ -1328,11 +1361,15 @@
         p.then(function (on) {
           if (typeof on !== "boolean") throw new Error("全屏状态无效");
           fullOn = on;
-          paintFull();
-        }).catch(function () { domToggleFull(); });
+        }).catch(function () {
+          domToggleFull();
+          fullOn = !fullOn;
+        }).then(function () { paintFull(); });
         return;
       }
       domToggleFull();
+      fullOn = !fullOn;
+      paintFull();
     });
 
     el.btnCd.addEventListener("click", function () {
@@ -1862,21 +1899,11 @@
     paintControls();
     if (pt) document.body.dataset.theme = pt;
 
-    /* 启动回读全屏真实状态：优先问窗口层（Tauri），拿不到才退回 DOM。
-       监听 fullscreenchange 仅为单文件版兜底——桌面版按钮不走 DOM API，
-       用户手动按 F11 造成的 DOM 全屏与窗口全屏无关，不应覆盖窗口状态。 */
-    var fsQuery = tauriInvoke("screen_fullscreen_state");
-    if (fsQuery) {
-      fsQuery.then(function (on) {
-        if (typeof on === "boolean") { fullOn = on; paintFull(); }
-      }).catch(function () { fullOn = !!document.fullscreenElement; paintFull(); });
-    } else {
-      fullOn = !!document.fullscreenElement;
-      paintFull();
-    }
-    document.addEventListener("fullscreenchange", function () {
-      if (!fsQuery) { fullOn = !!document.fullscreenElement; paintFull(); }
-    });
+    /* 启动回读全屏真实状态：优先问窗口层（Tauri），拿不到/被拒/超时才退回 DOM。
+       fullscreenchange 也走同一条回读链：桌面版先问窗口层，不会被 DOM 事件带偏；
+       单文件版没有 IPC，则靠 DOM 事件更新。 */
+    queryFull();
+    document.addEventListener("fullscreenchange", function () { queryFull(); });
 
     render();
     setInterval(render, 1000);

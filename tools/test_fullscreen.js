@@ -51,8 +51,9 @@ check(/querySelector\("\.mi-t"\)/.test(paint), "paintFull 只改 .mi-t 文字（
 check(/退出全屏/.test(paint) && /aria-label/.test(paint) && /\.title = label/.test(paint),
   "paintFull 同步文字/aria/title 三处");
 check(/tauriInvoke\("screen_fullscreen_state"\)/.test(screen), "boot 时回读窗口真实状态");
-check(/if \(!fsQuery\) \{ fullOn = !!document\.fullscreenElement/.test(screen),
-  "fullscreenchange 仅在无 IPC 时兜底（桌面版不被 DOM 事件覆盖）");
+check(/fullscreenchange[^\n]*\{ queryFull\(\); \}\)/.test(screen)
+  && /fullOn = \(typeof on === "boolean"\) \? on : fallbackFull\(\)/.test(screen),
+"fullscreenchange 也走 IPC 回读（桌面版不被 DOM 事件覆盖）");
 check(/function domToggleFull\(\)/.test(screen), "保留 DOM 兜底（单文件版/浏览器预览）");
 
 /* ---------- 4. 状态机推演：连点两次 + 跳转 + 返回 ---------- */

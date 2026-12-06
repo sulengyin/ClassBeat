@@ -67,6 +67,46 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 
 全量回归：12 项 node 测试全绿（DOM 441/441、全屏 24/24、规则共创 31/31），引擎对拍 132 天、`golden --check`、Python 自检全过。
 
+### 0.3 三次复发终于找到真根因：Tauri IPC 被 ACL 静默拒绝（2026-12-06，v0.5.31）
+
+**现象**：v0.5.30、v0.5.31 连发两版"修复"后，用户实测全屏菜单文字**依然永远是「全屏」**；菜单版本已显示 v0.5.31。两版前端逻辑（`queryFull()`、`sessionStorage` 记忆/恢复）都已写进发布包，但症状一点没变。
+
+**真根因（不是前端逻辑，是平台授权）**：
+
+Tauri 2 的默认安全模型是**默认拒绝**。`#[tauri::command]` 进了 `generate_handler!` 只是完成"注册"，要让 WebView 里的 `invoke()` 真正调到，还必须在 capability 的 `permissions` 里逐条写 `allow-<kebab-case>`；同时 capability 必须匹配调用方窗口的来源。
+
+本项目 `desktop/src-tauri/capabilities/default.json` 此前只有 `"core:default"`：
+
+| 缺失项 | 后果 |
+|---|---|
+| 没有 `allow-screen-fullscreen-state` / `allow-screen-set-fullscreen`（及其余 6 条自定义命令） | `invoke("screen_fullscreen_state")` 直接 reject，错误是 `command not allowed by ACL` |
+| 大屏窗口走 `WebviewUrl::External(http://127.0.0.1:{port}/screen)`，对 Tauri 属于远程来源，但 capability 没配 `remote.urls` | 连 `core:default` 都没挂到这个窗口，整个 capability 对它不生效 |
+| `screen.js` 的 `queryFull()` 里 `.catch(function () { })` 是空的 | reject 后 `fullOn` 停在 `null`，`paintFull()` 从不执行，按钮文字永远停留在 HTML 里的静态「全屏」 |
+| 点击全屏按钮的 `.catch(function () { domToggleFull(); })` | IPC 被拒后退到 DOM API，而 kiosk 窗口里 DOM 全屏与 OS 窗口不是一回事，点了看起来没反应 |
+| 规则页 `restoreFullFromRules()` 同样靠 IPC | 被拒后进 `.catch`，`fullOn === true` 为 false，于是不恢复全屏——这就是 §0.2 记过的"点规则共创退全屏"始终没消失的原因 |
+
+**为什么前两版"修复"全部落空**：§0.1、§0.2 的所有改动都在**前端逻辑层**加锁（回读时点、跳转记忆、连点序列），没有任何一步验证过"前端的 `invoke` 到底有没有到达 Rust"。`tools/test_fullscreen.js` 是源码文本审计，它检查的是 `screen_fullscreen_state` 这串字符在不在文件里，从不执行 IPC，因此命令被 ACL 拦在门外时它照样 24/24 全绿。
+
+**这次复盘漏在哪（不推诿）**：
+
+| 漏检维度 | 具体表现 | 对应修正 |
+|---|---|---|
+| **跨层核验只走到"注册"，没走到"调用授权"** | 闸门确认了 Rust 有命令、前端有 `invoke`、名字一致，但没人问 Tauri 2 是否默认拒绝自定义命令 | §0「跨层核验」只做到了代码层，没做到**平台框架层** |
+| **静态审计当运行时验证** | 24 项测试全部是正则匹配源码，命令被 ACL 拦掉时仍全绿 | §0.2「自证式测试」的同类错误换皮复发 |
+| **空 catch 被当成"已处理错误"** | 焦虑点一直放在"文字要不要回写"，却没发现 reject 被吞、状态根本没进 `paintFull()` | §0.2 第 5 条：所有失败分支都要保留可诊断信息与确定结果 |
+| **误用版本证据** | 判断"菜单显示 v0.5.31 ⇒ 新前端已运行"；实际菜单版本来自 `/api/update` 的 `build-info.json`，与 `resources/app/screen.js` 是否新版不是同一来源 | 证据必须指向被测对象本身，不能用旁证替代 |
+| 沿用旧框架经验 | 按 Tauri 1 的 allowlist 直觉认为自定义命令天然可调用 | 平台升级后要重查安全模型的默认值 |
+
+**修复与闸门**：
+
+| 项 | 修复 | 闸门 |
+|---|---|---|
+| 授权 | `capabilities/default.json` 为 8 条自定义命令逐条加 `allow-*`，并配 `remote.urls` 覆盖 `http://127.0.0.1:*` / `http://localhost:*` | `tools/test_ipc_acl.js`（21 项）：注册命令 ↔ capability 授权 ↔ 前端 invoke 三方对齐；缺一条就红 |
+| 兜底 | `queryFull()` 加 600ms 超时与 `fallbackFull()`（DOM 全屏 / 窗口铺满屏幕），任何分支都回写按钮文字；点击按钮的 catch 也回写 | `tools/test_fullscreen_runtime.js`（7 项）：**真实执行**抽出的 `queryFull`，模拟 IPC 正常 / ACL 拒绝 / 超时 / 返回 false 四种情况 |
+| 可诊断 | Rust 侧 `screen_fullscreen_state` 每次调用写日志，下次能直接看出窗口层读到什么 | 两条测试已接入 `.github/workflows/ci.yml` 每次 push/PR |
+
+**结论**：前两版不是"改错了"，是**改的那层根本没生效**。以后凡是前端新增 `invoke()`，先过 `test_ipc_acl.js` 再谈业务逻辑；凡是"状态文字不随实际变化"，先确认状态来源的 IPC 链路通不通，再改回写时点。
+
 ---
 
 ## 1. 触发时机

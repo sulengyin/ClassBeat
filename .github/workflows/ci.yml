@@ -59,6 +59,14 @@ jobs:
       - name: 全屏交互回归
         run: node tools/test_fullscreen.js
 
+      # 2026-12-06 根因闸门：Tauri 2 自定义命令未写进 capability 会被 ACL 静默拒绝
+      - name: Tauri IPC 授权审计
+        run: node tools/test_ipc_acl.js
+
+      # 真实执行全屏回读逻辑：IPC 正常/被拒/超时时按钮文字都必须落到确定值
+      - name: 全屏状态运行时回归
+        run: node tools/test_fullscreen_runtime.js
+
       # 时段提示语 AI 改写：时段派生 / 合并语义 / 兜底链路
       - name: 时段提示语改写回归
         run: node tools/test_tip_rewrite.js
