@@ -232,7 +232,7 @@
       var aiCfg = Object.assign({}, state.ai, {
         onRetry: function () {
           var st = $("analysis-status");
-          if (st) st.textContent = "AI 响应较慢，正在重试…";
+          if (st) st.textContent = "正在深度思考，请稍等…";
         }
       });
       AI.analyze(state.opinions, aiCfg).then(finish, function (err) {
