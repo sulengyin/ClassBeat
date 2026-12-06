@@ -161,6 +161,15 @@ function makeCtx(opts) {
   const initBody = src.slice(initStart, src.indexOf("\n  /* 从大屏跳过来", initStart));
   check(/restoreLabDraft\(\)/.test(initBody), "启动时自动恢复草稿");
   check(/pages\[state\.page\]\.classList\.add\("active"\)/.test(initBody), "恢复到离开的那一页而非封面");
+
+  const bindStart = src.indexOf("function bind()");
+  const bindBody = src.slice(bindStart, src.indexOf("\n  /* ---------- 启动", bindStart));
+  check(/addEventListener\("pagehide", flushDraftOnLeave\)/.test(bindBody),
+    "pagehide 离开前同步保存（误触退出 / 关窗兜底）");
+  check(/addEventListener\("beforeunload", flushDraftOnLeave\)/.test(bindBody),
+    "beforeunload 离开前同步保存");
+  check(/function flushDraftOnLeave\(\)\s*\{\s*saveLabDraft\(true\);?\s*\}/.test(bindBody),
+    "离开保存走同步写，不等防抖定时器");
 }
 
 console.log("\n通过 " + pass + " / 失败 " + fail);

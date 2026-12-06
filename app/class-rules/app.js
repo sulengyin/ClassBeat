@@ -849,6 +849,12 @@
         scheduleAutoSave();
       }
     });
+    /* 离开前同步存一份：防抖有 1.2 秒窗口，输入后立刻误触「返回大屏」、
+       关窗或切后台会来不及。pagehide 在 WebView/移动端比 beforeunload
+       可靠，两个都挂；保存是同步写 localStorage，不依赖异步回调。 */
+    function flushDraftOnLeave() { saveLabDraft(true); }
+    root.addEventListener("pagehide", flushDraftOnLeave);
+    root.addEventListener("beforeunload", flushDraftOnLeave);
   }
 
   /* ---------- 启动 ---------- */
