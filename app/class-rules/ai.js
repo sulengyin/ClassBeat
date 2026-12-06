@@ -21,7 +21,8 @@
     enabled: "classrules.ai.enabled",
     model: "classrules.ai.model"
   };
-  var DEFAULT_TIMEOUT = 20000;
+  /* 45s：DeepSeek V4.x 冷连接 + 关闭思考后仍给足余量；旧值 20s 第一次常被 abort。 */
+  var DEFAULT_TIMEOUT = 45000;
   /* 默认国内服务：DeepSeek。密钥仍由教师输入、仅存本机，默认关闭；教师可自行改地址与模型。 */
   var DEFAULT_ENDPOINT = "https://api.deepseek.com";
   /* 官方当前模型名；旧名 deepseek-v4-flash 仍可调用但对应模型已下线，统一用新名。 */
@@ -64,7 +65,10 @@
     if (/402|insufficient|balance|余额/i.test(s)) return "账户余额不足";
     if (/403|forbidden/i.test(s)) return "无权限访问该服务";
     if (/429|rate.?limit|too many/i.test(s)) return "请求太频繁，稍后再试";
-    if (/abort|timeout|超时/i.test(s)) return "连接超时，请检查网络";
+    /* abort 来自我们自己的计时器，不是用户网络断了；旧文案一律说「检查网络」
+       把老师引向错误方向（2026-12-06 复盘）。 */
+    if (/retry-timeout/i.test(s)) return "AI 响应较慢，已自动重试仍超时";
+    if (/abort|timeout|超时/i.test(s)) return "AI 响应较慢，请稍后再试";
     if (/fetch failed|failed to fetch|networkerror|enotfound|econn/i.test(s)) return "连不上服务，请检查网络或地址";
     /* 校验失败也要说清是哪一条不合要求：之前整句折叠，老师只看到"不合要求"
        却无从判断是格式、缺字段还是禁用词，原文只在 hover 里（2026-12-06 复盘）。 */
@@ -141,6 +145,20 @@
       return (i + 1) + ". " + (typeof o === "string" ? o : (o && o.text) || "");
     }).filter(function (s) { return s.length > 2; });
     var user = "以下是同学的匿名意见，请按系统要求输出 JSON：\n" + texts.join("\n");
+    var body = {
+      model: cfg.model || DEFAULT_MODEL,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: user }
+      ],
+      temperature: 0.4
+    };
+    /* DeepSeek V4.x 默认开启 thinking 思考模式，班级意见归纳这类任务不需要
+       深度推理；不显式关掉就会多跑一段内部推理，首次响应常超过客户端超时。
+       只对官方端点关闭，避免影响老师改成其他 OpenAI 兼容服务（未知字段）。 */
+    if (/api\.deepseek\.com/i.test(String((cfg && cfg.endpoint) || ""))) {
+      body.thinking = { type: "disabled" };
+    }
     return {
       url: endpointUrl(cfg),
       options: {
@@ -149,14 +167,7 @@
           "Content-Type": "application/json",
           "Authorization": "Bearer " + cfg.key
         },
-        body: JSON.stringify({
-          model: cfg.model || DEFAULT_MODEL,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: user }
-          ],
-          temperature: 0.4
-        })
+        body: JSON.stringify(body)
       }
     };
   }
@@ -271,37 +282,62 @@
 
     var req = buildRequest(opinionsArr, cfg);
     var timeout = cfg.timeout || DEFAULT_TIMEOUT;
-    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = null;
-    if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
-    var opts = Object.assign({}, req.options);
-    if (controller) opts.signal = controller.signal;
 
-    return root.fetch(req.url, opts).then(function (resp) {
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json();
-    }).then(function (json) {
-      var content = json && json.choices && json.choices[0] &&
-        json.choices[0].message && json.choices[0].message.content;
-      var payload = parsePayload(content);
-      if (!payload) throw new Error("返回内容不是合法 JSON");
-      var v = validatePayload(payload);
-      if (!v.ok) throw new Error("输出校验失败: " + v.errors.slice(0, 3).join(" / "));
-      return {
-        analysis: v.payload.analysis,
-        plans: v.payload.plans,
-        categories: categories,
-        meta: { isDemo: false, source: "实时 AI" }
-      };
-    }).catch(function (err) {
-      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+    /* 单次请求：解析与校验成功即返回；任何失败都把原始错误抛给外层，由外层
+       决定「重试」还是「兜底」。计时器无论成功失败都清理，不残留 abort。 */
+    function requestOnce() {
+      var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = null;
+      if (controller) timer = setTimeout(function () { controller.abort(); }, timeout);
+      var opts = Object.assign({}, req.options);
+      if (controller) opts.signal = controller.signal;
+      return root.fetch(req.url, opts).then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      }).then(function (json) {
+        var content = json && json.choices && json.choices[0] &&
+          json.choices[0].message && json.choices[0].message.content;
+        var payload = parsePayload(content);
+        if (!payload) throw new Error("返回内容不是合法 JSON");
+        var v = validatePayload(payload);
+        if (!v.ok) throw new Error("输出校验失败: " + v.errors.slice(0, 3).join(" / "));
+        return {
+          analysis: v.payload.analysis,
+          plans: v.payload.plans,
+          categories: categories,
+          meta: { isDemo: false, source: "实时 AI" }
+        };
+      }).then(function (result) {
+        if (timer) clearTimeout(timer);
+        return result;
+      }, function (err) {
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
+    }
+
+    function degrade(err, reason) {
       var fb = fallback();
       fb.categories = categories;
-      fb.meta = { isDemo: true, source: "示范数据（实时 AI 不可用）", reason: reason, error: String(err && err.message || err) };
+      fb.meta = {
+        isDemo: true,
+        source: "示范数据（实时 AI 不可用）",
+        reason: reason,
+        error: (reason === "timeout-retry" ? "retry-timeout: " : "") +
+          String(err && err.message || err)
+      };
       return fb;
-    }).then(function (result) {
-      if (timer) clearTimeout(timer);
-      return result;
+    }
+
+    return requestOnce().catch(function (err) {
+      var reason = /abort/i.test(String(err && err.message)) ? "timeout" : "error";
+      /* 第一次超时多为冷连接 / 服务端首次推理慢，再试一次通常就成功。
+         自动重试，不把「再点一次」转嫁给老师；重试仍失败才降级。 */
+      if (reason === "timeout" && cfg.noRetry !== true) {
+        if (typeof cfg.onRetry === "function") cfg.onRetry();
+        return requestOnce().catch(function (err2) { return degrade(err2, "timeout-retry"); });
+      }
+      return degrade(err, reason);
     });
   }
 

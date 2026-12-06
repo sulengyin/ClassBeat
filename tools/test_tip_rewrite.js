@@ -71,7 +71,8 @@ check(body.messages[0].content.indexOf("只输出一句话纯文本") >= 0, "sys
 /* 兜底原因必须能被老师看懂：之前界面只显示来源，填了密钥失败也无从判断 */
 check(AI.friendlyError("HTTP 401") === "密钥无效或已过期", "401 译为密钥无效");
 check(AI.friendlyError("HTTP 402 insufficient balance") === "账户余额不足", "402 译为余额不足");
-check(AI.friendlyError("abort") === "连接超时，请检查网络", "超时译为检查网络");
+check(AI.friendlyError("abort") === "AI 响应较慢，请稍后再试", "超时译为响应较慢，不误导为网络问题");
+check(AI.friendlyError("retry-timeout: AbortError") === "AI 响应较慢，已自动重试仍超时", "重试仍超时译为已自动重试");
 check(AI.friendlyError("fetch failed") === "连不上服务，请检查网络或地址", "断网译为检查网络或地址");
 check(AI.friendlyError("输出校验失败: plans 必须恰好 3 个").indexOf("AI 返回内容不合要求") === 0, "格式不符译为返回内容不合要求");
 check(AI.endpointUrl({ endpoint: "https://api.deepseek.com" }) === "https://api.deepseek.com/chat/completions",

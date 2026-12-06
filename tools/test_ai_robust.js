@@ -135,9 +135,50 @@ async function main() {
     check(r.meta.isDemo === true && (r.meta.error || "").indexOf(expect) >= 0,
       name + "：降级兜底并标注原因", r.meta.error);
   }
+  /* 单次超时（关闭自动重试）仍如实标注 */
   global.fetch = () => Promise.reject(new Error("AbortError"));
-  const timeout = await AI.analyze(D.opinions, CFG);
-  check(timeout.meta.isDemo === true && timeout.meta.reason === "timeout", "超时：标注 timeout");
+  const timeout = await AI.analyze(D.opinions, Object.assign({}, CFG, { noRetry: true }));
+  check(timeout.meta.isDemo === true && timeout.meta.reason === "timeout", "单次超时：标注 timeout");
+
+  /* 2026-12-06 复发：第一次超时、第二次正常——必须自动重试，不把「再点一次」转嫁老师 */
+  let calls = 0, retried = 0;
+  global.fetch = () => {
+    calls++;
+    if (calls === 1) return Promise.reject(new Error("AbortError"));
+    return Promise.resolve(chatResp(JSON.stringify(validPayload())));
+  };
+  const recovered = await AI.analyze(D.opinions, Object.assign({}, CFG, {
+    onRetry: () => { retried++; }
+  }));
+  check(recovered.meta.isDemo === false && calls === 2,
+    "第一次超时自动重试一次后返回实时 AI", `fetch 调用 ${calls} 次`);
+  check(retried === 1, "重试前通知 UI（onRetry 被调用一次）");
+
+  /* 两次都超时才降级，reason 标成 timeout-retry */
+  calls = 0;
+  global.fetch = () => { calls++; return Promise.reject(new Error("AbortError")); };
+  const twice = await AI.analyze(D.opinions, CFG);
+  check(calls === 2 && twice.meta.isDemo === true && twice.meta.reason === "timeout-retry",
+    "两次都超时才兜底，标注 timeout-retry", `fetch 调用 ${calls} 次`);
+  check(AI.friendlyError(twice.meta.error).indexOf("请检查网络") < 0,
+    "超时文案不再误导为网络问题", AI.friendlyError(twice.meta.error));
+
+  /* 请求体：DeepSeek 官方端点显式关闭 thinking，避免默认思考拖慢首次响应 */
+  let captured = null;
+  global.fetch = (url, opts) => {
+    captured = JSON.parse(opts.body);
+    return Promise.resolve(chatResp(JSON.stringify(validPayload())));
+  };
+  await AI.analyze(D.opinions, CFG);
+  check(captured.thinking && captured.thinking.type === "disabled",
+    "DeepSeek 请求体关闭 thinking", JSON.stringify(captured.thinking));
+  await AI.analyze(D.opinions, Object.assign({}, CFG, { endpoint: "https://custom.example.com/v1" }));
+  check(!captured.thinking, "自定义 OpenAI 兼容端点不强行加 thinking 字段");
+
+  /* 超时常量本身也要守住，防止回退到 20 秒 */
+  const aiSrc = fs.readFileSync(path.join(ROOT, "app/class-rules/ai.js"), "utf8");
+  const tm = aiSrc.match(/var DEFAULT_TIMEOUT = (\d+)/);
+  check(!!tm && Number(tm[1]) >= 45000, "默认超时 ≥ 45 秒", tm && tm[1]);
 
   /* 关闭 / 无密钥：不联网直接兜底 */
   global.fetch = () => { throw new Error("不应联网"); };

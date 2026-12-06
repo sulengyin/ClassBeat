@@ -228,7 +228,14 @@
     };
 
     if (AI && AI.analyze) {
-      AI.analyze(state.opinions, state.ai).then(finish, function (err) {
+      /* 超时会自动重试一次；把重试进度显示到状态行，避免老师以为卡住 */
+      var aiCfg = Object.assign({}, state.ai, {
+        onRetry: function () {
+          var st = $("analysis-status");
+          if (st) st.textContent = "AI 响应较慢，正在重试…";
+        }
+      });
+      AI.analyze(state.opinions, aiCfg).then(finish, function (err) {
         // 兜底层已捕获绝大多数异常；这里是最后防线，保证不丢数据
         finish(AI.fallback());
       });
