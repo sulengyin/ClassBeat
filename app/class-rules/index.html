@@ -18,6 +18,7 @@
     <div class="lab-bar-center">
       <span class="lab-chip" id="data-source-chip">示范数据</span>
       <span class="lab-chip ghost" id="page-chip">封面</span>
+      <span class="lab-chip ghost" id="lab-save-chip">草稿未保存</span>
     </div>
     <button class="lab-back" id="btn-exit" type="button">返回大屏</button>
   </header>
@@ -46,6 +47,7 @@
             <h2>听听大家怎么说</h2>
           </div>
           <div class="page-head-sticker">匿名</div>
+          <button class="btn tiny save-page" data-save-page="1" type="button">保存</button>
         </div>
         <div class="page-body layout-2col">
           <div class="col">
@@ -103,6 +105,7 @@
             <h2>意见整理与 AI 发现</h2>
           </div>
           <button class="btn primary" id="btn-analyze" type="button">开始分析</button>
+          <button class="btn tiny save-page" data-save-page="2" type="button">保存</button>
         </div>
         <div class="legend">
           <span><i class="dot quote"></i>学生原话</span>
@@ -120,6 +123,7 @@
           <div class="page-head-text">
             <h2>三种规则方案</h2>
           </div>
+          <button class="btn tiny save-page" data-save-page="3" type="button">保存</button>
         </div>
         <div class="page-body plans-grid" id="plans-grid"></div>
       </section>
@@ -131,6 +135,7 @@
           <div class="page-head-text">
             <h2>一起讨论和修改</h2>
           </div>
+          <button class="btn tiny save-page" data-save-page="4" type="button">保存</button>
         </div>
         <div class="page-body layout-2col edit-layout">
           <div class="col">
@@ -159,6 +164,7 @@
           <div class="page-head-text">
             <h2>我们的最终约定</h2>
           </div>
+          <button class="btn tiny save-page" data-save-page="5" type="button">保存</button>
         </div>
         <div class="page-body final-layout">
           <div class="final-paper">
@@ -188,6 +194,7 @@
           <div class="page-head-text">
             <h2>按时段提示</h2>
           </div>
+          <button class="btn tiny save-page" data-save-page="6" type="button">保存</button>
         </div>
         <div class="page-body tip-layout">
           <div class="tip-cols">

@@ -37,6 +37,91 @@
     return e;
   }
   function uid() { return "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ---------- 流程草稿：每个环节都能存，中途关掉下次接着填 ----------
+     独立 localStorage 键，不碰 Store 的 texts/config，避免覆盖大屏文案。
+     存储写不进去时（配额满 / 只读）留内存兜底，保证本次会话仍能恢复。 */
+  var LAB_DRAFT_KEY = "classbeat.lab.draft.v1";
+  var draftMem = null;
+  var autoSaveTimer = null;
+
+  function readDraft() {
+    if (draftMem) return draftMem;
+    try {
+      var raw = root.localStorage && root.localStorage.getItem(LAB_DRAFT_KEY);
+      if (!raw) return null;
+      var v = JSON.parse(raw);
+      return (v && v.version === 1 && typeof v === "object") ? v : null;
+    } catch (e) { return null; }
+  }
+  function writeDraft(v) {
+    draftMem = v;
+    try {
+      if (root.localStorage) root.localStorage.setItem(LAB_DRAFT_KEY, JSON.stringify(v));
+    } catch (e) { /* 存不进去也留在内存里，本次会话内仍可恢复 */ }
+  }
+  function pendingInputs() {
+    return {
+      opinion: ($("opinion-input") && $("opinion-input").value) || "",
+      rule: ($("rule-input") && $("rule-input").value) || ""
+    };
+  }
+  function saveLabDraft(quiet) {
+    var d = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      page: state.page,
+      opinions: state.opinions,
+      categories: state.categories,
+      analysis: state.analysis,
+      plans: state.plans,
+      meta: state.meta,
+      selectedPlan: state.selectedPlan,
+      clauses: state.clauses,
+      draft: state.draft,
+      confirmed: state.confirmed,
+      ruleDrafts: state.ruleDrafts,
+      ruleMeta: state.ruleMeta,
+      pending: pendingInputs()
+    };
+    writeDraft(d);
+    var when = new Date(d.savedAt);
+    var hh = (when.getHours() < 10 ? "0" : "") + when.getHours();
+    var mm = (when.getMinutes() < 10 ? "0" : "") + when.getMinutes();
+    var chip = $("lab-save-chip");
+    if (chip) chip.textContent = "已保存 " + hh + ":" + mm;
+    if (!quiet) {
+      [].slice.call(document.querySelectorAll(".save-page")).forEach(function (b) {
+        b.textContent = "已保存 ✓";
+        b.title = d.savedAt;
+        if (b._saveTimer) clearTimeout(b._saveTimer);
+        b._saveTimer = setTimeout(function () { b.textContent = "保存"; }, 1600);
+      });
+    }
+    return d;
+  }
+  /* 打字过程中防抖自动存一份：真机上老师可能被叫走或直接关窗，
+     没机会点按钮——显式按钮是主路径，自动保存是兜底。 */
+  function scheduleAutoSave() {
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(function () { saveLabDraft(true); }, 1200);
+  }
+  function restoreLabDraft() {
+    var d = readDraft();
+    if (!d) return false;
+    ["opinions", "categories", "analysis", "plans", "meta", "selectedPlan",
+      "clauses", "draft", "confirmed", "ruleDrafts", "ruleMeta"].forEach(function (k) {
+        if (d[k] != null) state[k] = d[k];
+      });
+    state.analyzing = false;
+    if (d.pending) {
+      if ($("opinion-input")) $("opinion-input").value = d.pending.opinion || "";
+      if ($("rule-input")) $("rule-input").value = d.pending.rule || "";
+    }
+    if (typeof d.page === "number" && d.page >= 0 && d.page < pages.length) state.page = d.page;
+    return true;
+  }
+
   /* ---------- AI 配置（委托 ai.js，与 rhythm.* 隔离） ---------- */
   function loadAiConfig() {
     var cfg = AI ? AI.loadConfig() : { key: "", endpoint: "", enabled: false, model: "" };
@@ -750,17 +835,34 @@
     }
     $("btn-exit").addEventListener("click", backToScreen);
     $("btn-back-cover").addEventListener("click", backToScreen);
+
+    /* 每个环节的「保存」按钮：显式存一份完整草稿，下次打开接着填 */
+    [].slice.call(document.querySelectorAll(".save-page")).forEach(function (btn) {
+      btn.addEventListener("click", function () { saveLabDraft(false); });
+    });
+    /* 打字过程中防抖自动存：老师被叫走或直接关窗，没点按钮也不至于从零开始 */
+    document.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || t.tagName !== "TEXTAREA") return;
+      if (t.id === "opinion-input" || t.id === "rule-input" ||
+          (t.closest && (t.closest(".opinion-item") || t.closest(".clause-item") || t.closest(".rule-draft")))) {
+        scheduleAutoSave();
+      }
+    });
   }
 
   /* ---------- 启动 ---------- */
   function init() {
     restoreFullFromRules();
     loadAiConfig();
+    var resumed = restoreLabDraft();
     buildDots();
-    state.categories = state.opinions.map(function () { return "其他"; });
+    if (!resumed) {
+      state.categories = state.opinions.map(function () { return "其他"; });
+    }
     renderOpinions();
     // 初始用兜底数据填充展示（明确标注示范），点「开始分析」再按配置走实时或兜底
-    if (AI) {
+    if (!resumed && AI) {
       var fb = AI.fallback();
       state.analysis = fb.analysis;
       state.plans = fb.plans;
@@ -775,8 +877,11 @@
     renderRuleDrafts();
     syncAiUI();
     bind();
-    pages[0].classList.add("active");
+    pages.forEach(function (p) { p.classList.remove("active"); });
+    pages[state.page].classList.add("active");
     updateNav();
+    var chip = $("lab-save-chip");
+    if (chip) chip.textContent = resumed ? "已恢复上次进度" : "草稿未保存";
   }
 
   /* 从大屏跳过来时恢复窗口全屏：整页导航会退 DOM 全屏并把窗口打回 1280×720
