@@ -51,6 +51,11 @@ jobs:
       - name: 流程草稿保存回归
         run: node tools/test_lab_save.js
 
+      # 手机端只读查看班级约定：专用 API 的 GET/POST、仅本机可写、
+      # 桌面同源推送与手机只读 UI（不碰 config/live 的 rev/合并语义）
+      - name: 手机端班级约定回归
+        run: node tools/test_phone_rules.js
+
       # 实时 AI 鲁棒性压力测试：把「第一次分析」可能遇到的最复杂模型输出
       # （字符串数组/缺字段/省略号/否定语境禁用词）+ 网络异常用可控 fetch 回放，
       # 覆盖 5 条实时 AI 路径。另含 2026-12-06 首次超时闸门：DeepSeek 请求体

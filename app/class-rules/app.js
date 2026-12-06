@@ -42,8 +42,44 @@
      独立 localStorage 键，不碰 Store 的 texts/config，避免覆盖大屏文案。
      存储写不进去时（配额满 / 只读）留内存兜底，保证本次会话仍能恢复。 */
   var LAB_DRAFT_KEY = "classbeat.lab.draft.v1";
+  var HISTORY_KEY = "classbeat.lab.draft.history.v1";
+  var HISTORY_MAX = 10;
   var draftMem = null;
+  var draftHist = null;
   var autoSaveTimer = null;
+
+  function readHistory() {
+    if (draftHist) return draftHist;
+    try {
+      var raw = root.localStorage && root.localStorage.getItem(HISTORY_KEY);
+      var v = raw ? JSON.parse(raw) : [];
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function writeHistory(list) {
+    draftHist = list;
+    try {
+      if (root.localStorage) root.localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    } catch (e) { /* 内存兜底 */ }
+  }
+  /* 内容签名：内容没变就不重复留快照，避免每次防抖都堆一条 */
+  function draftSig(d) {
+    try {
+      return JSON.stringify({
+        page: d.page, opinions: d.opinions, analysis: d.analysis, plans: d.plans,
+        meta: d.meta, selectedPlan: d.selectedPlan, clauses: d.clauses,
+        draft: d.draft, confirmed: d.confirmed, ruleDrafts: d.ruleDrafts,
+        ruleMeta: d.ruleMeta, pending: d.pending
+      });
+    } catch (e) { return String(d.savedAt); }
+  }
+  function appendHistory(d) {
+    var list = readHistory().slice();
+    var sig = draftSig(d);
+    if (list.length && list[0].sig === sig) return;
+    list.unshift({ id: uid(), savedAt: d.savedAt, sig: sig, draft: d });
+    writeHistory(list.slice(0, HISTORY_MAX));
+  }
 
   function readDraft() {
     if (draftMem) return draftMem;
@@ -67,7 +103,9 @@
     };
   }
   function saveLabDraft(quiet) {
-    var d = {
+    /* 整份深拷贝：直接存 state 引用会被后续编辑改写，旧快照/内存兜底都会
+       跟着变，恢复出来就不是当时那份了。 */
+    var d = JSON.parse(JSON.stringify({
       version: 1,
       savedAt: new Date().toISOString(),
       page: state.page,
@@ -83,8 +121,9 @@
       ruleDrafts: state.ruleDrafts,
       ruleMeta: state.ruleMeta,
       pending: pendingInputs()
-    };
+    }));
     writeDraft(d);
+    appendHistory(d);
     var when = new Date(d.savedAt);
     var hh = (when.getHours() < 10 ? "0" : "") + when.getHours();
     var mm = (when.getMinutes() < 10 ? "0" : "") + when.getMinutes();
@@ -106,9 +145,7 @@
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(function () { saveLabDraft(true); }, 1200);
   }
-  function restoreLabDraft() {
-    var d = readDraft();
-    if (!d) return false;
+  function applyDraft(d) {
     ["opinions", "categories", "analysis", "plans", "meta", "selectedPlan",
       "clauses", "draft", "confirmed", "ruleDrafts", "ruleMeta"].forEach(function (k) {
         if (d[k] != null) state[k] = d[k];
@@ -119,7 +156,68 @@
       if ($("rule-input")) $("rule-input").value = d.pending.rule || "";
     }
     if (typeof d.page === "number" && d.page >= 0 && d.page < pages.length) state.page = d.page;
+  }
+  function restoreLabDraft() {
+    var d = readDraft();
+    if (!d) return false;
+    applyDraft(d);
     return true;
+  }
+  /* 历史列表：时间 + 所在页 + 内容摘要，点「恢复」覆盖当前草稿并跳回那一页 */
+  function renderHistory() {
+    var box = $("history-list");
+    if (!box) return;
+    box.innerHTML = "";
+    var list = readHistory();
+    if (!list.length) {
+      box.appendChild(el("div", "history-empty", "还没有历史记录。点「保存」后会留下一份。"));
+      return;
+    }
+    list.forEach(function (h) {
+      var row = el("div", "history-row");
+      var when = new Date(h.savedAt);
+      var hh = (when.getHours() < 10 ? "0" : "") + when.getHours();
+      var mm = (when.getMinutes() < 10 ? "0" : "") + when.getMinutes();
+      var d = h.draft || {};
+      var info = el("div", "history-info");
+      info.appendChild(el("b", null, (when.getMonth() + 1) + "/" + when.getDate() + " " + hh + ":" + mm));
+      info.appendChild(el("span", null, "第 " + ((d.page || 0) + 1) + " 页 · " +
+        ((d.opinions && d.opinions.length) || 0) + " 条意见 · " +
+        ((d.draft && d.draft.length) || 0) + " 条约定"));
+      row.appendChild(info);
+      var btn = el("button", "btn tiny", "恢复");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        applyDraft(d);
+        renderAll();
+        pages.forEach(function (p) { p.classList.remove("active"); });
+        pages[state.page].classList.add("active");
+        updateNav();
+        $("history-modal").classList.remove("show");
+        saveLabDraft(true);
+      });
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  }
+
+  /* 把定稿条款与已生效条件推到本地服务，手机端只读查看。
+     权威数据仍是大屏 localStorage 的 texts；这里只发布一份视图副本。
+     单文件版（file://）没有服务端，直接跳过。 */
+  function publishClassRules() {
+    if (!root.fetch || !root.location || !/^https?:$/.test(root.location.protocol)) return;
+    var texts = (root.Store && root.Store.texts && root.Store.texts()) || {};
+    var body = {
+      rulesDigest: Array.isArray(texts.rulesDigest) ? texts.rulesDigest : [],
+      tipRules: Array.isArray(texts.tipRules) ? texts.tipRules : []
+    };
+    try {
+      root.fetch("/api/class-rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }).catch(function () { });
+    } catch (e) { }
   }
 
   /* ---------- AI 配置（委托 ai.js，与 rhythm.* 隔离） ---------- */
@@ -512,6 +610,7 @@
       del.addEventListener("click", function () {
         var next = savedRules().filter(function (x) { return x.id !== r.id; });
         root.Store.patchTexts({ tipRules: next });
+        publishClassRules();
         renderSavedRules();
         ruleFeedback("已删除这条条件，不再出示。", false);
       });
@@ -667,6 +766,17 @@
     });
   }
 
+  function renderAll() {
+    renderOpinions();
+    renderAnalysis();
+    renderPlans();
+    renderEditPage();
+    renderFinal();
+    renderCopy();
+    renderSavedRules();
+    renderRuleDrafts();
+  }
+
   function applyRuleDraft(idx) {
     var d = state.ruleDrafts[idx];
     if (!d || !Tips || !Tips.normalizeRule) return;
@@ -681,6 +791,7 @@
     });
     next.push(rule);
     root.Store.patchTexts({ tipRules: next });
+    publishClassRules();
     state.ruleDrafts.splice(idx, 1);
     renderRuleDrafts();
     renderSavedRules();
@@ -791,6 +902,7 @@
          版本升级后数据仍在（2026-12-06 用户要求）。左侧条件规则 tipRules 是另一份数据，不受影响。 */
       if (root.Store && root.Store.patchTexts) {
         root.Store.patchTexts({ rulesDigest: state.draft.slice() });
+        publishClassRules();
       }
       renderFinal();
       renderCopy();
@@ -840,6 +952,13 @@
     [].slice.call(document.querySelectorAll(".save-page")).forEach(function (btn) {
       btn.addEventListener("click", function () { saveLabDraft(false); });
     });
+    $("btn-history").addEventListener("click", function () {
+      renderHistory();
+      $("history-modal").classList.add("show");
+    });
+    $("btn-history-close").addEventListener("click", function () {
+      $("history-modal").classList.remove("show");
+    });
     /* 打字过程中防抖自动存：老师被叫走或直接关窗，没点按钮也不至于从零开始 */
     document.addEventListener("input", function (e) {
       var t = e.target;
@@ -888,6 +1007,8 @@
     updateNav();
     var chip = $("lab-save-chip");
     if (chip) chip.textContent = resumed ? "已恢复上次进度" : "草稿未保存";
+    /* 打开时同步一次视图，手机端看到的始终是最近一次定稿/条件 */
+    publishClassRules();
   }
 
   /* 从大屏跳过来时恢复窗口全屏：整页导航会退 DOM 全屏并把窗口打回 1280×720

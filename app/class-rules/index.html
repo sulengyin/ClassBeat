@@ -19,6 +19,7 @@
       <span class="lab-chip" id="data-source-chip">示范数据</span>
       <span class="lab-chip ghost" id="page-chip">封面</span>
       <span class="lab-chip ghost" id="lab-save-chip">草稿未保存</span>
+      <button class="lab-chip ghost" id="btn-history" type="button">历史</button>
     </div>
     <button class="lab-back" id="btn-exit" type="button">返回大屏</button>
   </header>
@@ -244,6 +245,18 @@
     </div><!-- /book -->
 
     <nav class="page-dots" id="page-dots" aria-label="页码"></nav>
+
+    <!-- 历史快照：每次保存留一份，可查看并恢复旧版本 -->
+    <div class="history-modal" id="history-modal" role="dialog" aria-label="历史记录" aria-modal="true">
+      <div class="history-panel">
+        <div class="history-head">
+          <strong>历史记录</strong>
+          <button class="btn tiny ghost" id="btn-history-close" type="button">关闭</button>
+        </div>
+        <p class="history-hint">每次保存留一份，最多 10 份。点「恢复」回到那一版。</p>
+        <div class="history-list" id="history-list"></div>
+      </div>
+    </div>
   </div>
 </div>
 

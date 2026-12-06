@@ -54,14 +54,16 @@ function makeCtx(opts) {
   };
   const pages = [0, 1, 2, 3, 4, 5, 6].map(() => ({}));
   const timers = [];
+  let uidSeq = 0;
   const ctx = {
     root, document, state, pages,
     $: id => document.getElementById(id),
+    uid: () => "h" + (++uidSeq),
     setTimeout: fn => { timers.push(fn); return timers.length; },
     clearTimeout: id => { if (timers[id - 1]) timers[id - 1] = null; }
   };
   vm.createContext(ctx);
-  vm.runInContext(block + "\n;globalThis.__draftApi={saveLabDraft,restoreLabDraft,readDraft,scheduleAutoSave};", ctx);
+  vm.runInContext(block + "\n;globalThis.__draftApi={saveLabDraft,restoreLabDraft,readDraft,scheduleAutoSave,readHistory,appendHistory,applyDraft};", ctx);
   return { ctx, storage, els, buttons, state, timers, api: ctx.__draftApi };
 }
 
@@ -151,7 +153,37 @@ function makeCtx(opts) {
   check(c.els["lab-save-chip"].textContent.indexOf("已保存") === 0, "自动保存更新顶栏状态");
 }
 
-/* 6. 静态闸门：六个环节都有按钮，init 会恢复 */
+/* 6. 历史快照：内容变化才留、独立存储、最多 10 份、可恢复 */
+{
+  const c = makeCtx();
+  c.state.page = 1;
+  c.state.opinions = [{ id: "o1", text: "意见一" }];
+  c.api.saveLabDraft(true);
+  c.api.saveLabDraft(true);
+  check(c.api.readHistory().length === 1, "内容没变不重复留快照");
+
+  c.state.page = 2;
+  c.state.opinions.push({ id: "o2", text: "意见二" });
+  c.api.saveLabDraft(true);
+  let hist = c.api.readHistory();
+  check(hist.length === 2 && hist[0].draft.page === 2, "内容变化追加新快照，最新的排最前");
+  check(!!c.storage["classbeat.lab.draft.history.v1"], "历史写到独立键，不覆盖主草稿");
+
+  const old = hist[1];
+  c.state.page = 5;
+  c.state.opinions = [];
+  c.api.applyDraft(old.draft);
+  check(c.state.page === 1 && c.state.opinions.length === 1 && c.state.opinions[0].text === "意见一",
+    "恢复旧快照还原页码与意见");
+
+  for (let i = 0; i < 15; i++) {
+    c.state.page = (i % 6) + 1;
+    c.api.saveLabDraft(true);
+  }
+  check(c.api.readHistory().length === 10, "历史最多保留 10 份");
+}
+
+/* 7. 静态闸门：六个环节都有按钮，init 会恢复 */
 {
   const html = fs.readFileSync(path.join(ROOT, "app/class-rules/index.html"), "utf8");
   const btnCount = (html.match(/class="btn tiny save-page"/g) || []).length;
@@ -170,6 +202,10 @@ function makeCtx(opts) {
     "beforeunload 离开前同步保存");
   check(/function flushDraftOnLeave\(\)\s*\{\s*saveLabDraft\(true\);?\s*\}/.test(bindBody),
     "离开保存走同步写，不等防抖定时器");
+  check(/id="btn-history"/.test(html) && /id="history-modal"/.test(html) && /id="history-list"/.test(html),
+    "顶栏历史按钮与弹窗齐全");
+  check(/HISTORY_MAX = 10/.test(src) && /appendHistory\(d\)/.test(src),
+    "历史上限 10 份且保存时自动留快照");
 }
 
 console.log("\n通过 " + pass + " / 失败 " + fail);

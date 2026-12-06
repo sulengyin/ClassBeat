@@ -270,6 +270,18 @@
   <button class="cfgbtn" id="cfgSend">选择设置文件发送</button>
 </div>
 
+<div class="card" id="rulesCard">
+  <div class="label">班级约定</div>
+  <div class="cfgHint">看大屏「规则共创实验室」的定稿条款与已生效时段提示。</div>
+  <button class="cfgbtn" id="rulesLoad">查看班级约定</button>
+  <div id="rulesView" hidden>
+    <div class="label">我们的约定</div>
+    <div id="rulesDigest" class="cfgHint"></div>
+    <div class="label">按时段提示</div>
+    <div id="rulesTips" class="cfgHint"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -306,7 +318,11 @@
     cfgPhrases: document.getElementById("cfgPhrases"),
     cfgPhraseAdd: document.getElementById("cfgPhraseAdd"),
     cfgBlockAdd: document.getElementById("cfgBlockAdd"),
-    cfgPeriodAdd: document.getElementById("cfgPeriodAdd")
+    cfgPeriodAdd: document.getElementById("cfgPeriodAdd"),
+    rulesLoad: document.getElementById("rulesLoad"),
+    rulesView: document.getElementById("rulesView"),
+    rulesDigest: document.getElementById("rulesDigest"),
+    rulesTips: document.getElementById("rulesTips")
   };
 
   var level = "normal";
@@ -799,6 +815,37 @@
   el.cfgPeriodAdd.addEventListener("click", function () {
     if (!cfgState) return;
     appendBlock("class");
+  });
+
+  /* 班级约定只读视图：大屏把定稿条款与已生效条件推到本地服务，手机只读。
+     要改仍回大屏的规则共创实验室，避免手机端误改影响大屏显示。 */
+  function renderRulesBlock(node, items, emptyText) {
+    node.textContent = "";
+    if (!items || !items.length) {
+      node.textContent = emptyText;
+      return;
+    }
+    items.forEach(function (x, i) {
+      var line = document.createElement("div");
+      var text = typeof x === "string" ? x : (x && x.text ? x.text : "");
+      line.textContent = (i + 1) + ". " + text;
+      node.appendChild(line);
+    });
+  }
+
+  el.rulesLoad.addEventListener("click", function () {
+    el.rulesLoad.disabled = true;
+    fetch(API + "/api/class-rules", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) { toast("读不到班级约定", true); return; }
+        renderRulesBlock(el.rulesDigest, d.rulesDigest, "还没有定稿的约定");
+        renderRulesBlock(el.rulesTips, d.tipRules, "还没有生效的时段提示");
+        el.rulesView.hidden = false;
+        toast("已读到班级约定");
+      })
+      .catch(function () { toast("没连上教室，检查手机是否连了学校 WiFi", true); })
+      .then(function () { el.rulesLoad.disabled = false; });
   });
 
   el.cfgLoad.addEventListener("click", function () {

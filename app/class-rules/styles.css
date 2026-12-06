@@ -624,3 +624,16 @@ button{cursor:pointer}
 /* ---------- 滚动条 ---------- */
 .page-body::-webkit-scrollbar,.opinion-list::-webkit-scrollbar{width:1vmin}
 .page-body::-webkit-scrollbar-thumb,.opinion-list::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:1vmin}
+
+/* ---------- 历史快照弹窗 ---------- */
+#btn-history{cursor:pointer;font-family:inherit}
+.history-modal{display:none;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;background:rgba(28,19,13,.56)}
+.history-modal.show{display:flex}
+.history-panel{width:min(76vmin,720px);max-height:78vh;overflow:auto;background:var(--paper);color:var(--ink);border:var(--bw) solid var(--line);border-radius:1.6vmin;padding:2.4vmin;box-shadow:0 3vmin 8vmin rgba(0,0,0,.38)}
+.history-head{display:flex;align-items:center;justify-content:space-between;font-size:2.4vmin;font-family:var(--hand)}
+.history-hint{font-size:1.6vmin;color:var(--ink-2);margin:1vmin 0 1.8vmin}
+.history-list{display:flex;flex-direction:column;gap:1vmin}
+.history-row{display:flex;align-items:center;gap:1.6vmin;padding:1.2vmin 1.6vmin;background:var(--cream);border:1px solid var(--line-soft);border-radius:1vmin}
+.history-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.4vmin;font-size:1.7vmin}
+.history-info span{color:var(--ink-2);font-size:1.5vmin}
+.history-empty{padding:2vmin;text-align:center;color:var(--ink-3);font-size:1.7vmin}

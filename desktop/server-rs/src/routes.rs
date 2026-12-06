@@ -244,6 +244,27 @@ async fn handle_get(
             .clamp(1, 50) as usize;
         return resp::json(&json!({"ok": true, "messages": messages::recent(st, n)}), 200);
     }
+    /* 规则共创的只读视图：手机端要能看定稿条款与已生效条件，但权威数据
+       在大屏 WebView 的 localStorage 里。由大屏推到这个独立文件，手机只读。
+       不塞进 config/live，避免动到配置同步的 rev 与合并语义。 */
+    if path == "/api/class-rules" {
+        let file = st.paths.config_file.with_file_name("class-rules-view.json");
+        let empty = json!({"ok": true, "rulesDigest": [], "tipRules": [], "updatedAt": 0});
+        let raw = match std::fs::read_to_string(&file) {
+            Ok(s) => s,
+            Err(_) => return resp::json(&empty, 200),
+        };
+        let v = match serde_json::from_str::<Value>(&raw) {
+            Ok(v) => v,
+            Err(_) => return resp::json(&empty, 200),
+        };
+        return resp::json(&json!({
+            "ok": true,
+            "rulesDigest": v.get("rulesDigest").cloned().unwrap_or(json!([])),
+            "tipRules": v.get("tipRules").cloned().unwrap_or(json!([])),
+            "updatedAt": v.get("updatedAt").cloned().unwrap_or(json!(0))
+        }), 200);
+    }
     if path == "/api/config/live" {
         /* 配置的唯一权威副本：大屏、浏览器、手机读到的都是这一份。
            没有文件时 rev=0、config=null，客户端据此决定是「推本地」还是「拉服务端」。
@@ -355,6 +376,39 @@ async fn handle_post(
             &json!({"ok": true, "cleared": ev.is_some(), "event": ev.unwrap_or(Value::Null)}),
             200,
         );
+    }
+
+    /* 大屏规则共创推过来的只读视图。只允许本机写，局域网手机只能读。 */
+    if route == "/api/class-rules" {
+        if !loopback {
+            return resp::err("只接受本机写入", 403);
+        }
+        if let Some(r) = too_big(content_length, BACKUP_MAX_BODY) {
+            return r;
+        }
+        let payload = match parse_json_object(body) {
+            Ok(v) => v,
+            Err(msg) => return resp::err(&msg, 400),
+        };
+        let digest = payload.get("rulesDigest").cloned().unwrap_or(json!([]));
+        let tips = payload.get("tipRules").cloned().unwrap_or(json!([]));
+        if !digest.is_array() || !tips.is_array() {
+            return resp::err("rulesDigest / tipRules 必须是数组", 400);
+        }
+        let out = json!({
+            "rulesDigest": digest,
+            "tipRules": tips,
+            "updatedAt": util::ms_now()
+        });
+        let file = st.paths.config_file.with_file_name("class-rules-view.json");
+        let tmp = file.with_extension("json.tmp");
+        if let Err(e) = std::fs::write(&tmp, out.to_string()) {
+            return resp::err(&format!("写不进班级约定：{e}"), 500);
+        }
+        if let Err(e) = std::fs::rename(&tmp, &file) {
+            return resp::err(&format!("保存班级约定失败：{e}"), 500);
+        }
+        return resp::json(&json!({"ok": true}), 200);
     }
 
     if route == "/api/config/live" {
