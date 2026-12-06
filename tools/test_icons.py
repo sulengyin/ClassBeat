@@ -117,7 +117,8 @@ for p in M.ICO_TARGETS:
               "alpha=%s" % a)
 
 # 尺寸档位齐全，Windows 各场景（列表 / 桌面 / 大图标）才不会临时缩放
-sizes = [s for s, _ in M.ico_all_entries(M.ICO_TARGETS[1])] if os.path.isfile(M.ICO_TARGETS[1]) else []
+# 安装包那份图标：0.5.3 移除 launcher 目标后它成了 ICO_TARGETS[0]
+sizes = [s for s, _ in M.ico_all_entries(M.ICO_TARGETS[0])] if os.path.isfile(M.ICO_TARGETS[0]) else []
 if sizes:
     check("ICO 覆盖 16~256 各档", set(sizes) >= {16, 24, 32, 48, 64, 128, 256}, str(sorted(sizes)))
 

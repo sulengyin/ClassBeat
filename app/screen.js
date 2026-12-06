@@ -39,6 +39,20 @@
     el.btnFull.title = label;
   }
 
+  /* 读一次窗口真实全屏状态并回写按钮。菜单展开时必调——按钮文字是状态的
+     展示面，不能只在"点按钮"这个写入时点更新（2026-12-06 复发根因①）。 */
+  function queryFull() {
+    var p = tauriInvoke("screen_fullscreen_state");
+    if (p) {
+      p.then(function (on) {
+        if (typeof on === "boolean") { fullOn = on; paintFull(); }
+      }).catch(function () { });
+    } else {
+      fullOn = !!document.fullscreenElement;
+      paintFull();
+    }
+  }
+
   /* 没有 IPC 时（单文件版 / 浏览器预览）才走 DOM API，且吞掉失败 Promise 的 rejection。 */
   function domToggleFull() {
     try {
@@ -245,6 +259,9 @@
          信息又过时——要做的事早就做了，这里只留「下一节」。 */
       return nx;
     }
+    /* 阶段问候语（休息日 / 放学以后）属于大字下方的第二行，不是规则共创提示语；
+       便利贴不收它（见 stickyTip），这里让它回到原位。 */
+    if (s.noteKind === "greeting" && s.note) return s.note;
     /* 时段提示语已移到右侧独立便利贴；下方这行只放「下一节」等别的信息，
        不再重复贴纸上的话。早读的「第 1 节」不是提示语，也不顶上来冒充一句话。 */
     if (s.reading) return "";
@@ -260,8 +277,10 @@
     var rules = s.ruleTips;
     if (rules && rules.length) return rules;
     if (s._next) return [];
+    /* 休息日 / 放学以后的 note 是阶段问候语（第二行），不是规则共创提示语；
+       它回主区大字下方显示（见 afterText），不占右侧便利贴。 */
+    if (s.noteKind === "greeting") return [];
     var t = String(s.note || "").trim();
-    if (!t && s.kind === "closed") t = "整理好书包，明天见";
     return t ? [t] : [];
   }
 
@@ -1169,9 +1188,15 @@
 
     function menuIsOpen() { return el.corner.classList.contains("open"); }
 
+    var cornerShown = false;
     function syncCorner() {
       var on = menuIsOpen() || hot;
       el.corner.classList.toggle("show", on);
+      /* 菜单一露出来就回读窗口状态：全屏按钮的文字必须对应"这一刻"的真相，
+         不能用 boot 时那次旧值（2026-12-06 复发根因①）。hover / 点击都覆盖，
+         且只在 false→true 时读一次，鼠标划过不会反复打 IPC。 */
+      if (on && !cornerShown) queryFull();
+      cornerShown = on;
       if (el.btnGear) el.btnGear.setAttribute("aria-expanded", on ? "true" : "false");
     }
 
@@ -1354,10 +1379,22 @@
       if (root.Edit) root.Edit.open();
     });
 
-    /* 班级规则共创实验室：独立功能页，不加载大屏脚本。教师点开时暂停演练。 */
+    /* 班级规则共创实验室：独立功能页，不加载大屏脚本。教师点开时暂停演练。
+       2026-12-06 复发根因②：整页导航会退 DOM 全屏、把宿主窗口打回建窗尺寸。
+       跳转前记住窗口真实全屏状态，规则页加载后据此恢复——不再只靠注释声称
+       "跳转不动窗口全屏"。 */
     if (el.btnRules) el.btnRules.addEventListener("click", function () {
       if (root.Demo) root.Demo.pause();
-      root.location.href = "class-rules/index.html";
+      var go = function () { root.location.href = "class-rules/index.html"; };
+      var remember = function (on) {
+        try {
+          if (root.sessionStorage) root.sessionStorage.setItem("classbeat.fullBeforeRules", on ? "1" : "0");
+        } catch (e) { }
+        go();
+      };
+      var p = tauriInvoke("screen_fullscreen_state");
+      if (p && typeof p.then === "function") p.then(remember).catch(function () { remember(fullOn === true); });
+      else remember(fullOn === true);
     });
 
     /* 弹窗关闭：同样按住才生效，学生乱点关不掉 */

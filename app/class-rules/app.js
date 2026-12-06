@@ -741,6 +741,7 @@
 
   /* ---------- 启动 ---------- */
   function init() {
+    restoreFullFromRules();
     loadAiConfig();
     buildDots();
     state.categories = state.opinions.map(function () { return "其他"; });
@@ -763,6 +764,26 @@
     bind();
     pages[0].classList.add("active");
     updateNav();
+  }
+
+  /* 从大屏跳过来时恢复窗口全屏：整页导航会退 DOM 全屏并把窗口打回 1280×720
+     （2026-12-06 复发根因②）。大屏跳转前写入 classbeat.fullBeforeRules，
+     这里读一次、用完即删；没有 Tauri IPC 的单文件版/浏览器预览直接跳过。 */
+  function restoreFullFromRules() {
+    var it = root.__TAURI_INTERNALS__;
+    if (!it || typeof it.invoke !== "function") return;
+    var flag = null;
+    try { flag = root.sessionStorage ? root.sessionStorage.getItem("classbeat.fullBeforeRules") : null; } catch (e) { }
+    try { if (root.sessionStorage) root.sessionStorage.removeItem("classbeat.fullBeforeRules"); } catch (e) { }
+    if (flag !== "1") return;
+    try {
+      var p = it.invoke("screen_fullscreen_state");
+      if (p && typeof p.then === "function") {
+        p.then(function (on) {
+          if (on === false) return it.invoke("screen_set_fullscreen", { on: true });
+        }).catch(function () { });
+      }
+    } catch (e) { }
   }
 
   root.ClassRulesLab = { init: init, state: state, goTo: goTo, runAnalysis: runAnalysis };

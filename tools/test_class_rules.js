@@ -104,6 +104,26 @@ badPlans.plans[1].idea = "以自主选择为核心"; // 与 A 相同但仍与 C 
 badPlans.plans[0].idea = badPlans.plans[1].idea = badPlans.plans[2].idea = "相同理念";
 check(AI.validatePayload(badPlans).ok === false, "三方案理念全同时被拒");
 
+/* 9b. 常见模型输出容错（2026-12-06 实测误兜底修复） */
+const strArrays = validPayload();
+strArrays.analysis.hotTopics = ["想出去玩", "注意安全"];
+strArrays.analysis.positions = ["想活动"];
+const norm = AI.validatePayload(strArrays);
+check(norm.ok === true, "字符串数组被规范化后通过（不再误兜底）");
+check(norm.payload.analysis.hotTopics[0].type === "summary"
+  && norm.payload.analysis.hotTopics[1].text === "注意安全", "字符串转成 type/text 对象");
+const missingKey = validPayload();
+delete missingKey.analysis.consensus;
+check(AI.validatePayload(missingKey).ok === true, "缺 consensus 补空数组后通过");
+const oneBehavior = validPayload();
+oneBehavior.plans.forEach(p => { p.behaviors = ["一条"]; });
+check(AI.validatePayload(oneBehavior).ok === true, "behaviors 只有 1 条也接受");
+const prompt = fs.readFileSync(path.join(ROOT, "app/class-rules/ai.js"), "utf8");
+check(/每类都是对象数组/.test(prompt) && /behaviors 至少 2 条/.test(prompt)
+  && /不要省略号/.test(prompt), "提示语已写明形状，消除模型歧义");
+check(AI.friendlyError("输出校验失败: hotTopics[0] 不是对象").indexOf("hotTopics") >= 0,
+  "校验失败保留具体字段，不再折叠成一句话");
+
 /* 10. 兜底降级：关闭 / 无密钥 → 立即返回示范数据，不联网 */
 global.window.fetch = function () { throw new Error("不应联网"); };
 AI.analyze(D.opinions, { enabled: false, key: "", endpoint: "", model: "" }).then(function (r) {

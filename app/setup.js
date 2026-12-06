@@ -61,7 +61,7 @@
 
   /* 文案字段与 edit.js 完全同一套键：不新建存储，也不另造一套命名。 */
   var STAGES = [
-    { key: "before",  label: "晨间自主管理", title: "晨间自主管理", note: "先交作业、整理书包" },
+    { key: "before",  label: "晨间自主管理", title: "晨间自主管理", note: "先打扫个人卫生，打扫结束后可自主阅读" },
     { key: "closed",  label: "放学以后",       title: "放学了",     note: "整理好书包，路上注意安全" },
     { key: "holiday", label: "休息日",         title: "今天不上学", note: "好好休息，明天见" }
   ];

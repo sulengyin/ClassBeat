@@ -373,6 +373,25 @@ let holidayErr = null;
 try { Screen.render(); } catch (e) { holidayErr = e; }
 check(!holidayErr, "周末重绘不报错", holidayErr ? holidayErr.message : "无异常");
 check(heroText() === "今天不上学", "周末主视觉仍是「今天不上学」", heroText());
+/* 休息日的 note 是阶段问候语（第二行），不是规则共创提示语：
+   不占右侧便利贴，回大字下方显示。否则和「便利贴只放提示语」的约定冲突。 */
+check(!document.getElementById("stageSticky").classList.contains("show"),
+  "休息日便利贴不显示问候语",
+  document.getElementById("stageStickyText").textContent);
+check(document.getElementById("after").textContent.indexOf("好好休息，明天见") >= 0,
+  "休息日问候语回到大字下方第二行",
+  document.getElementById("after").textContent);
+
+/* 放学以后同理：问候语不进便利贴，回第二行 */
+global.__rhythmDate = "2026-11-05";
+global.__rhythmTime = 18 * 60 + 30;
+Screen.render();
+check(!document.getElementById("stageSticky").classList.contains("show"),
+  "放学以后便利贴不显示问候语",
+  document.getElementById("stageStickyText").textContent);
+check(document.getElementById("after").textContent.indexOf("整理好书包") >= 0,
+  "放学问候语回到大字下方第二行",
+  document.getElementById("after").textContent);
 
 /* 晨间自主管理：7:30–8:10 是真实的一段；标题固定，学习建议不再上屏 */
 global.__rhythmDate = "2026-11-05";

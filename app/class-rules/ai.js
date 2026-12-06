@@ -66,7 +66,12 @@
     if (/429|rate.?limit|too many/i.test(s)) return "请求太频繁，稍后再试";
     if (/abort|timeout|超时/i.test(s)) return "连接超时，请检查网络";
     if (/fetch failed|failed to fetch|networkerror|enotfound|econn/i.test(s)) return "连不上服务，请检查网络或地址";
-    if (/输出校验失败|返回内容不是合法/i.test(s)) return "AI 返回内容不合要求，已改用示范数据";
+    /* 校验失败也要说清是哪一条不合要求：之前整句折叠，老师只看到"不合要求"
+       却无从判断是格式、缺字段还是禁用词，原文只在 hover 里（2026-12-06 复盘）。 */
+    if (/输出校验失败|返回内容不是合法/i.test(s)) {
+      var detail = String(s).replace(/^输出校验失败:\s*/, "").trim();
+      return "AI 返回内容不合要求：" + (detail ? detail.slice(0, 26) : "格式不符");
+    }
     return s.length > 30 ? s.slice(0, 30) + "…" : s;
   }
 
@@ -118,9 +123,12 @@
   var SYSTEM_PROMPT = [
     "你是小学班级规则共创助手。请把同学的意见整理成可讨论、可执行的课间约定。",
     "严格只输出 JSON，不要输出任何其他文字。JSON 结构固定为：",
-    '{"analysis":{"commonNeeds":[{"type":"","text":""}],"hotTopics":[],"conflicts":[{"type":"","text":"","quotes":[]}],"positions":[],"consensus":[]},',
-    '"plans":[{"id":"A","name":"","idea":"","behaviors":[""],"why":"","difficulties":[""],"discuss":[""]},',
-    '{"id":"B",...},{"id":"C",...}]}',
+    '{"analysis":{"commonNeeds":[{"type":"summary","text":""}],"hotTopics":[{"type":"summary","text":""}],"conflicts":[{"type":"summary","text":"","quotes":[]}],"positions":[{"type":"summary","text":""}],"consensus":[{"type":"suggest","text":""}]},',
+    '"plans":[{"id":"A","name":"","idea":"","behaviors":["",""],"why":"","difficulties":[""],"discuss":[""]},',
+    '{"id":"B","name":"","idea":"","behaviors":["",""],"why":"","difficulties":[""],"discuss":[""]},',
+    '{"id":"C","name":"","idea":"","behaviors":["",""],"why":"","difficulties":[""],"discuss":[""]}]}',
+    "analysis 五类都必须原样输出，没有内容就写 []；每类都是对象数组，元素必须含 type 和 text，不能写成字符串数组。",
+    "plans 必须恰好 3 个（A/B/C 逐个写全，不要省略号），每个 behaviors 至少 2 条。",
     "analysis 每类的 type 只能是 quote（同学原话）、summary（你的归纳）、suggest（你的建议）。",
     "每条 type=suggest 必须是建议，不得伪装成同学原话；引用同学原话时type=quote且必须来自输入。",
     "生成三个方案：组织方式或执行侧重必须实质不同，不能只换措辞。",
@@ -159,13 +167,22 @@
     return null;
   }
   function isObject(v) { return v && typeof v === "object" && !Array.isArray(v); }
-  function validatePayload(payload) {
+  function validatePayload(input) {
     var errors = [];
-    if (!isObject(payload)) return { ok: false, errors: ["顶层不是对象"] };
+    if (!isObject(input)) return { ok: false, errors: ["顶层不是对象"] };
+    /* 兼容模型常见写法（2026-12-06 实测导致误兜底）：五类缺键补 []，
+       字符串数组转 {type:"summary",text}，behaviors 写成字符串转单元素数组。
+       提示语已写清标准形状，这里只做容错规范化，不再因此判非法。 */
+    var payload;
+    try { payload = JSON.parse(JSON.stringify(input)); } catch (e) { return { ok: false, errors: ["输出无法规范化"] }; }
     var a = payload.analysis;
     if (!isObject(a)) return { ok: false, errors: ["缺少 analysis"] };
     ["commonNeeds", "hotTopics", "conflicts", "positions", "consensus"].forEach(function (k) {
+      if (a[k] == null) { a[k] = []; return; }
       if (!Array.isArray(a[k])) { errors.push("analysis." + k + " 不是数组"); return; }
+      a[k] = a[k].map(function (item) {
+        return typeof item === "string" ? { type: "summary", text: item } : item;
+      });
       a[k].forEach(function (item, idx) {
         if (!isObject(item)) { errors.push(k + "[" + idx + "] 不是对象"); return; }
         if (typeof item.text !== "string" || !item.text.trim()) errors.push(k + "[" + idx + "].text 为空");
@@ -186,7 +203,8 @@
         ["name", "idea", "why"].forEach(function (f) {
           if (typeof p[f] !== "string" || !p[f].trim()) errors.push("plans[" + i + "]." + f + " 为空");
         });
-        if (!Array.isArray(p.behaviors) || p.behaviors.length < 2) errors.push("plans[" + i + "].behaviors 少于 2 条");
+        if (typeof p.behaviors === "string") p.behaviors = [p.behaviors];
+        if (!Array.isArray(p.behaviors) || p.behaviors.length < 1) errors.push("plans[" + i + "].behaviors 为空");
         ["behaviors", "difficulties", "discuss"].forEach(function (f) {
           if (Array.isArray(p[f])) p[f].forEach(function (b, bi) {
             var bad = hasBanned(b);
@@ -198,7 +216,7 @@
       var ideas = payload.plans.map(function (p) { return (p.idea || "").trim(); });
       if (new Set(ideas).size < 2) errors.push("三个方案核心理念完全相同，缺少实质差异");
     }
-    return { ok: errors.length === 0, errors: errors };
+    return { ok: errors.length === 0, errors: errors, payload: payload };
   }
 
   /* ---------- 解析模型返回（容错：剥掉 ```json 包裹） ---------- */
@@ -248,8 +266,8 @@
       var v = validatePayload(payload);
       if (!v.ok) throw new Error("输出校验失败: " + v.errors.slice(0, 3).join(" / "));
       return {
-        analysis: payload.analysis,
-        plans: payload.plans,
+        analysis: v.payload.analysis,
+        plans: v.payload.plans,
         categories: categories,
         meta: { isDemo: false, source: "实时 AI" }
       };

@@ -9,8 +9,10 @@
 
 输出：
   server/icons/icon-192.png、icon-512.png   PWA / 手机页
-  tools/launcher/classbeat.ico              0.3.x 桌面快捷方式
   desktop/src-tauri/icons/classbeat.ico     0.5.x 安装包（目录不存在则跳过）
+  tools/brand/classbeat.ico                品牌目录留档
+
+0.3.x 的 tools/launcher/ 桌面快捷方式随 0.5.3 退役已从仓库删除，这里不再生成它。
 
 透明通道是必然要求，不是可选项：图标是圆角方块，四角必须透出桌面背景。
 2026-11-24 之前这里是错的——源图画在白纸上（RGB，没有 alpha），本脚本也只写
@@ -33,7 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "brand", "icon-source.png")
 PWA_OUT = os.path.join(ROOT, "server", "icons")
 ICO_TARGETS = [
-    os.path.join(ROOT, "tools", "launcher", "classbeat.ico"),
+    # 0.5.3 起不再生成 tools/launcher/classbeat.ico：老桌面形态已退役。
     os.path.join(ROOT, "desktop", "src-tauri", "icons", "classbeat.ico"),
     os.path.join(ROOT, "tools", "brand", "classbeat.ico"),
 ]

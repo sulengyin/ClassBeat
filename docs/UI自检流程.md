@@ -33,6 +33,42 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 
 ---
 
+### 0.2 二次复发复盘：全屏两项 + AI 校验（2026-12-06，用户实测）
+
+**现象**：v0.5.29 用户实测报告三件事——①全屏状态下点开「⋯」，菜单里显示的不是「退出全屏」（非全屏下显示「全屏」正常）；②全屏状态点「规则共创」后立刻退出全屏；③规则共创实验室里提示「AI 返回内容不合要求，改用示范数据」。①②与 §0.1 记过的三项连锁 bug 中的①③完全相同，属于**声称已修后的复发**。
+
+**逐项根因（都带证据，不是猜测）**：
+
+| 项 | 根因 | 证据 |
+|---|---|---|
+| ①菜单文字滞后 | `fullOn` 只是 JS 缓存，仅在 `boot`（screen.js:1832-1840）与全屏按钮点击（screen.js:1304-1307）时回写。菜单展开处理器（screen.js:1213-1218）既不重新读窗口状态也不调 `paintFull()`；`fullscreenchange` 监听（screen.js:1841-1843）在桌面版被 `if (!fsQuery)` 显式关掉。任何非按钮路径（F11、双击标题栏、`window.rs:105` 的 `reveal()` 补设全屏、从规则页返回）改变窗口全屏后，菜单里仍是启动时的旧值 | 全仓搜 `paintFull()` 只有 3 处调用；菜单展开代码无状态回读 |
+| ②点规则共创退全屏 | 跳转仍是整页导航 `root.location.href = "class-rules/index.html"`（screen.js:1365）。本文件 §0 第 10 行早已写明「导航卸载 document 会退 DOM 全屏、进而把宿主窗口打回 1280×720」；但 `9c89aaa` 的"修复"只把全屏按钮改到窗口级 IPC，**没改跳转、也没在导航前后 re-assert 窗口全屏**，只在按钮 handler 注释里写了「跳转不动窗口全屏」。即问题③从未被真正修复 | `git show 9c89aaa -- app/screen.js` 全文：无 `btnRules` / `location.href` 改动；当前 1365 行仍是原样 |
+| ③AI 返回不合要求 | 校验器 `validatePayload`（ai.js:162-201）远比提示语 `SYSTEM_PROMPT`（ai.js:118-128）严格，而提示语自己有歧义：`hotTopics/positions/consensus` 只给 `[]` 没给对象形状、`behaviors` 示例只有 1 条但校验要求 ≥2、`{"id":"B",...}` 带省略号。用 4 种常见模型输出变体实测：字符串数组 →「xxx[0] 不是对象」、单条 behaviors →「behaviors 少于 2 条」、漏 consensus →「consensus 不是数组」，全部触发兜底。且 `friendlyError`（ai.js:69）把这些具体错误**折叠成同一句话**，原文只留在 `st.title` 的 hover 里（app.js:184） | 用 `node -e` 加载 ai.js 对 7 种载荷做校验探针，结果见本轮对话记录；`test_class_rules.js:78-93` 只用手造的"完美载荷" |
+
+**检验动作**：`git show 9c89aaa` 核对修复实际范围；`tools/test_fullscreen.js` 逐行审计；`node -e` 直接调 `AI.validatePayload/friendlyError` 跑 7 组载荷；全仓定位 `paintFull` 调用点。
+
+**这次复盘漏在哪（不推诿）**：
+
+| 漏检维度 | 具体表现 | 对应 §0.1 的哪条修正没做到 |
+|---|---|---|
+| 把"声称已修"当成事实，没做**修复落地复核** | §0.1、§7 二轮都写"全屏三连锁已修"，但修复提交根本没碰 rules 跳转，只是注释说修了 | 第 4 条「可疑项不放过」：当时没有回到 diff 核对"修的是不是报告的那一项" |
+| **自证式测试** | `tools/test_fullscreen.js:66-73` 先写 `const afterNav = beforeNav`，再 check `beforeNav === afterNav`——无论真实行为如何都通过，把假设写成了断言 | 第 2 条「操作序列必查」：序列是推演出来的，不是观测出来的 |
+| 只盯按钮自身，漏了**状态的展示面** | §0.1 修正后只验 btn-full 点击后的文字，没验"打开菜单这一刻是否重新读真实状态" | 第 1 条「状态同步必查」：只查了写入时点，没查所有读取/展示时点 |
+| AI 校验只做**白盒正向用例** | `test_class_rules.js` 用按校验器反推的理想 JSON，从未把提示语里的 `[]`、`[""]`、`...` 这些歧义当成模型真实输出去撞校验 | 第 4 条「可疑项不放过」：提示语与校验器不一致是明显可疑项，被放过 |
+| **错误折叠换分支复发** | 上次专门修过"实时 AI 失败看不到原因"，但只覆盖 HTTP/超时/断网；`friendlyError` 仍把"输出校验失败: 具体字段"折叠成一句话，和上次便利贴来源混乱是同一种"治标不治本" | 第 1 条的推广：信息展示也要查"所有失败分支是否都保留了可诊断信息" |
+
+**修复与验证（用户拍板"三项都修"后落地）**：
+
+| 项 | 修复 | 闸门 |
+|---|---|---|
+| ① | `screen.js` 新增 `queryFull()`，`syncCorner()` 在菜单 false→true 时回读窗口状态再回写按钮文字；hover / 点击都覆盖，且只回读一次不打爆 IPC | `test_fullscreen.js` 24/24（新增 4 条：queryFull 存在/读窗口层/回写文字/展开时调用） |
+| ② | 跳转前把窗口真实全屏状态写入 `sessionStorage.classbeat.fullBeforeRules`；`class-rules/app.js` 的 `init()` 调 `restoreFullFromRules()` 读标记、用完即删，必要时 `screen_set_fullscreen(true)`；删掉 `test_fullscreen.js` 里 `afterNav = beforeNav` 的自证式断言 | 同上，新增 4 条静态断言（跳转前记忆、规则页恢复、init 调用、无自证式假设） |
+| ③ | `validatePayload` 容错规范化（五类缺键补 `[]`、字符串数组转 `{type:"summary",text}`、behaviors 单条接受）并返回规范化 payload；`SYSTEM_PROMPT` 写清对象形状/3 个方案/不要省略号；`friendlyError` 保留具体字段 | `test_class_rules.js` 31/31（新增 6 条）；7 组载荷探针复验通过 |
+
+全量回归：12 项 node 测试全绿（DOM 441/441、全屏 24/24、规则共创 31/31），引擎对拍 132 天、`golden --check`、Python 自检全过。
+
+---
+
 ## 1. 触发时机
 
 | 改动类型 | 必须检查的章节 |

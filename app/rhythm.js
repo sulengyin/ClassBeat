@@ -289,6 +289,9 @@
         kind: "holiday",
         title: stageText(opts, "holiday", "title", "今天不上学"),
         sub: "",
+        /* 这是阶段问候语（第二行），不是规则共创提示语：只回主区大字下方，
+           不占右侧便利贴，见 screen.js 的 stickyTip / afterText。 */
+        noteKind: "greeting",
         note: stageText(opts, "holiday", "note", "好好休息，明天见"),
         meta: [], items: [], countdown: { visible: false }, clock: m2t(minutes)
       };
@@ -357,6 +360,8 @@
         kind: "closed",
         title: stageText(opts, "closed", "title", "放学了"),
         sub: "",
+        /* 同休息日：放学这句是阶段问候语，只回大字下方，不进便利贴。 */
+        noteKind: "greeting",
         note: stageText(opts, "closed", "note", "整理好书包，路上注意安全"),
         meta: [], items: [], countdown: { visible: false }, clock: m2t(minutes),
         _ctx: { type: "closed", remain: 0, dur: 0 }

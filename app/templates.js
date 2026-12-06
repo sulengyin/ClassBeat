@@ -58,7 +58,7 @@
     push("break", 10, { name: "课间" });
     push("after", 40, { name: "课后服务 · 第一时段", tip: "按老师安排，不擅自离开教室" });
     push("break", 10, { name: "课间" });
-    push("after", 40, { name: "课后服务 · 第二时段", tip: "整理书包，带走自己的物品" });
+    push("after", 40, { name: "课后服务 · 第二时段", tip: "自主安排时间，推荐阅读或画画" });
 
     var end = t;
     return {

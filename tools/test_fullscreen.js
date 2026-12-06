@@ -4,7 +4,9 @@
    锁住三件事：
    1. 桌面版全屏走窗口级命令（单一事实来源），不再用 DOM API 与 Rust 窗口双轨并存；
    2. 按钮文字/aria 随窗口真实状态回写，连点两次是"退出→再进"；
-   3. 跳规则页（location.href 卸载 document）不改变窗口全屏状态，返回也不改变。
+   3. 菜单展开时回读窗口状态（文字对应"这一刻"的真相）；
+   4. 跳规则页前记忆全屏、规则页加载后恢复——不再用"导航不改窗口状态"这种
+      自证式假设（2026-12-06 复盘：旧断言先写 afterNav=beforeNav 再比相等）。
 
    它是静态审计 + 状态机推演，替代不了真机目视；但能防止代码层面把根因带回来。 */
 const fs = require("fs");
@@ -19,6 +21,7 @@ function check(ok, title, detail) {
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), "utf8"); }
 
 const screen = read("app/screen.js");
+const rulesApp = read("app/class-rules/app.js");
 const cmds = read("desktop/src-tauri/src/commands.rs");
 const lib = read("desktop/src-tauri/src/lib.rs");
 
@@ -63,21 +66,31 @@ function click(windowReturns) {          // 模拟一次点击：want=!fullOn，
 }
 click(() => false);                      // 第一次点 → 退出全屏
 click(() => true);                       // 第二次点 → 再进全屏（不是"进→退"）
-const beforeNav = fullOn;
-// location.href 只卸载 document，不改窗口状态；返回同理
-const afterNav = beforeNav;
-seq.push(labelFor(afterNav));            // 跳规则页后
-seq.push(labelFor(afterNav));            // 返回后
-check(seq.join(" → ") === "退出全屏 → 全屏 → 退出全屏 → 退出全屏 → 退出全屏",
-  "序列：连点两次、跳转、返回后文字与状态一致", seq.join(" → "));
-check(beforeNav === afterNav, "跳转/返回不改变窗口全屏状态");
+check(seq.join(" → ") === "退出全屏 → 全屏 → 退出全屏",
+  "序列：连点两次后文字与状态一致", seq.join(" → "));
 
-/* ---------- 5. 规则页跳转仍是 location.href，但没有 DOM 退全屏代码 ---------- */
+/* ---------- 4. 菜单展开是状态的展示面：必须回读真实状态 ---------- */
+const qStart = screen.indexOf("function queryFull()");
+const qEnd = screen.indexOf("var lastSig", qStart);
+const queryFn = qStart >= 0 && qEnd > qStart ? screen.slice(qStart, qEnd) : "";
+check(queryFn.length > 0, "找到 queryFull()");
+check(/screen_fullscreen_state/.test(queryFn), "queryFull 从窗口层读真实状态");
+check(/paintFull\(\)/.test(queryFn), "queryFull 回读后回写按钮文字");
+check(/if \(on && !cornerShown\) queryFull\(\)/.test(screen),
+  "菜单展开（false→true）时回读窗口全屏状态");
+
+/* ---------- 5. 跳规则页：记忆 + 恢复，不再自证式假设 ---------- */
 const rStart = screen.indexOf('el.btnRules.addEventListener("click"');
 const rEnd = screen.indexOf("});", rStart);
 const rHandler = rStart >= 0 && rEnd > rStart ? screen.slice(rStart, rEnd) : "";
 check(/location\.href = "class-rules\/index\.html"/.test(rHandler), "规则共创仍走独立页跳转");
-check(!/exitFullscreen/.test(rHandler), "规则页跳转处理器内不主动退 DOM 全屏（避免变小窗）");
+check(/classbeat\.fullBeforeRules/.test(rHandler) && /screen_fullscreen_state/.test(rHandler),
+  "跳转前记忆窗口真实全屏状态");
+check(/restoreFullFromRules/.test(rulesApp) && /classbeat\.fullBeforeRules/.test(rulesApp)
+  && /screen_set_fullscreen/.test(rulesApp), "规则页加载后按记忆恢复全屏");
+const initStart = rulesApp.indexOf("function init()");
+check(/restoreFullFromRules\(\);/.test(rulesApp.slice(initStart, initStart + 120)),
+  "init 启动时调用恢复");
 
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail ? 1 : 0);
