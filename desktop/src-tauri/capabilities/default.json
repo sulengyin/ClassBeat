@@ -1,20 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "ClassBeat 桌面壳的能力集合：只开核心事件与窗口，不开文件系统与 shell；应用自定义命令逐条显式授权",
+  "description": "ClassBeat 桌面壳的能力集合：核心事件与窗口；大屏走本地 HTTP，须把回环地址纳入 remote 才能拿到 IPC",
   "windows": ["screen", "phone", "error"],
   "remote": {
     "urls": ["http://127.0.0.1:*", "http://localhost:*"]
   },
   "permissions": [
-    "core:default",
-    "allow-app-status",
-    "allow-restart-server",
-    "allow-open-screen-window",
-    "allow-screen-fullscreen-state",
-    "allow-screen-set-fullscreen",
-    "allow-open-phone",
-    "allow-open-logs",
-    "allow-quit-app"
+    "core:default"
   ]
 }
