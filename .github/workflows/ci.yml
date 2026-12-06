@@ -67,6 +67,10 @@ jobs:
       - name: 全屏状态运行时回归
         run: node tools/test_fullscreen_runtime.js
 
+      # 规则页恢复运行时回归：查询竞态/首次失败/回读未恢复都必须设回全屏
+      - name: 规则页全屏恢复回归
+        run: node tools/test_rules_fullscreen.js
+
       # 时段提示语 AI 改写：时段派生 / 合并语义 / 兜底链路
       - name: 时段提示语改写回归
         run: node tools/test_tip_rewrite.js

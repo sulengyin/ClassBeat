@@ -92,6 +92,14 @@ check(/restoreFullFromRules/.test(rulesApp) && /classbeat\.fullBeforeRules/.test
 const initStart = rulesApp.indexOf("function init()");
 check(/restoreFullFromRules\(\);/.test(rulesApp.slice(initStart, initStart + 120)),
   "init 启动时调用恢复");
+/* 复发根因③：旧实现"先查状态、只有 false 才恢复"会在导航竞态下跳过恢复 */
+const rsStart = rulesApp.indexOf("function restoreFullFromRules()");
+const rsEnd = rulesApp.indexOf("\n  root.ClassRulesLab", rsStart);
+const rsBody = rsStart >= 0 && rsEnd > rsStart ? rulesApp.slice(rsStart, rsEnd) : "";
+check(!/if \(on === false\)/.test(rsBody), "恢复不再依赖『查到 false 才动作』");
+check(/set_fullscreen", \{ on: true \}/.test(rsBody), "flag=1 时无条件 set_fullscreen(true)");
+check(/attempt < 2/.test(rsBody), "恢复失败会重试，不把失败当成功");
+check(/forceFull\(0\); \}, 120\)/.test(rsBody), "恢复延迟到页面稳定后执行");
 
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -106,6 +106,39 @@ ClassBeat 在教室一体机上跑，老师误触、学生乱点、存储写不�
 
 **结论**：前两版不是"改错了"，是**改的那层根本没生效**。以后凡是前端新增 `invoke()`，先过 `test_ipc_acl.js` 再谈业务逻辑；凡是"状态文字不随实际变化"，先确认状态来源的 IPC 链路通不通，再改回写时点。
 
+### 0.4 四次复发：规则页恢复仍在竞态窗口里跳过（2026-12-06，v0.5.32 → v0.5.33）
+
+**现象**：v0.5.32 上菜单文字已正常，但全屏模式下点「规则共创」仍会退出全屏、变成小窗。
+
+**根因（运行时逻辑，不是授权层）**：`app/class-rules/app.js` 的 `restoreFullFromRules()` 写成了"先查询、再决定"：
+
+```js
+var p = it.invoke("screen_fullscreen_state");
+p.then(function (on) {
+  if (on === false) return it.invoke("screen_set_fullscreen", { on: true });
+})
+```
+
+两个条件叠加导致跳过恢复：
+
+| 触发条件 | 后果 |
+|---|---|
+| 整页导航刚落地时，窗口仍报告全屏（真实 OS 状态尚未被导航打回） | 查询返回 `true` → `if (on === false)` 不成立 → 不恢复；紧接着导航把窗口打回 1280×720，再无人恢复 |
+| Rust `screen_fullscreen_state` 拿不到窗口或读取失败时 `unwrap_or(true)` | 真值未知却回 `true`，前端同样跳过恢复；这条默认值本身就是误导 |
+
+**漏检原因**：`tools/test_fullscreen.js` 只做静态正则，断言 `/screen_set_fullscreen/.test(rulesApp)` 就判"规则页加载后按记忆恢复全屏"。它验证的是**代码里有没有这串字**，不是**在什么条件下会调用**。与 §0.3 的"自证式断言"是同一类错误，只是这次漏在条件分支上。
+
+**修复**：
+
+| 项 | 修复 | 闸门 |
+|---|---|---|
+| 判定条件 | flag 为 `"1"` 就**无条件** `screen_set_fullscreen({on:true})`，不再先查状态 | `tools/test_fullscreen.js` 新增断言：不得出现 `if (on === false)` |
+| 时序 | 延迟 120ms 等首屏稳定再设，避免被导航布局覆盖 | 运行时测试断言 init 同步阶段不抢跑 |
+| 失败处理 | 设完回读 `screen_fullscreen_state`；未回到全屏或调用失败就重试，最多 3 次 | `tools/test_rules_fullscreen.js`（9 项）真实执行函数体，覆盖竞态返回 true、首次失败、回读未恢复、flag=0、无 IPC、flag 用完即删 |
+| 真值默认 | Rust `unwrap_or(true)` → `unwrap_or(false)` | 同上测试末两项 |
+
+**教训**：跨层核验要从"代码存在"升级到"条件与时序正确"。状态恢复类逻辑必须问三件事：**什么条件下动作、什么时点动作、失败后怎么办**；缺任何一件，静态测试全绿也可能在真机上一次不落地。
+
 ---
 
 ## 1. 触发时机

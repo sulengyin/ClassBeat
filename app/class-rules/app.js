@@ -774,7 +774,13 @@
 
   /* 从大屏跳过来时恢复窗口全屏：整页导航会退 DOM 全屏并把窗口打回 1280×720
      （2026-12-06 复发根因②）。大屏跳转前写入 classbeat.fullBeforeRules，
-     这里读一次、用完即删；没有 Tauri IPC 的单文件版/浏览器预览直接跳过。 */
+     这里读一次、用完即删；没有 Tauri IPC 的单文件版/浏览器预览直接跳过。
+
+     复发根因③（2026-12-06）：旧实现先查 screen_fullscreen_state，只有返回
+     false 才 set_fullscreen(true)。导航刚落地时窗口可能仍报告全屏（或 Rust
+     unwrap_or(true) 在拿不到窗口时回 true），于是跳过恢复；紧接着导航把窗口
+     打回小窗，再没人管。改为：flag 为 1 就无条件设回全屏，延迟等页面稳定，
+     设完回读，没回去就重试（最多 3 次）。 */
   function restoreFullFromRules() {
     var it = root.__TAURI_INTERNALS__;
     if (!it || typeof it.invoke !== "function") return;
@@ -782,14 +788,32 @@
     try { flag = root.sessionStorage ? root.sessionStorage.getItem("classbeat.fullBeforeRules") : null; } catch (e) { }
     try { if (root.sessionStorage) root.sessionStorage.removeItem("classbeat.fullBeforeRules"); } catch (e) { }
     if (flag !== "1") return;
-    try {
-      var p = it.invoke("screen_fullscreen_state");
-      if (p && typeof p.then === "function") {
-        p.then(function (on) {
-          if (on === false) return it.invoke("screen_set_fullscreen", { on: true });
-        }).catch(function () { });
-      }
-    } catch (e) { }
+
+    function later(fn, ms) {
+      if (root.setTimeout) root.setTimeout(fn, ms);
+      else fn();
+    }
+    function forceFull(attempt) {
+      var retry = function () {
+        if (attempt < 2) later(function () { forceFull(attempt + 1); }, 150);
+      };
+      try {
+        /* 不先查状态：查到 true 就跳过正是上一版失效的原因 */
+        var p = it.invoke("screen_set_fullscreen", { on: true });
+        var verify = function () {
+          try {
+            var q = it.invoke("screen_fullscreen_state", {});
+            if (!q || typeof q.then !== "function") { retry(); return; }
+            q.then(function (on) { if (on !== true) retry(); }).catch(retry);
+          } catch (e) { retry(); }
+        };
+        if (p && typeof p.then === "function") p.then(verify).catch(retry);
+        else if (p === false) retry();
+        else verify();
+      } catch (e) { retry(); }
+    }
+    /* 导航刚落地时窗口尺寸还在变，过早设置会被页面布局覆盖 */
+    later(function () { forceFull(0); }, 120);
   }
 
   root.ClassRulesLab = { init: init, state: state, goTo: goTo, runAnalysis: runAnalysis };
