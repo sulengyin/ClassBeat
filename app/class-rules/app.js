@@ -694,6 +694,12 @@
       }
       state.confirmed = true;
       $("confirm-hint").textContent = "已定稿。";
+      /* 定稿条款写入 Store，作为大屏便利贴的自动内容——老师不用再手动复制粘贴。
+         patchTexts 从当前生效文案起步逐字段合并，不覆盖其他文案；存储 key 不变，
+         版本升级后数据仍在（2026-12-06 用户要求）。左侧条件规则 tipRules 是另一份数据，不受影响。 */
+      if (root.Store && root.Store.patchTexts) {
+        root.Store.patchTexts({ rulesDigest: state.draft.slice() });
+      }
       renderFinal();
       renderCopy();
     });
@@ -704,7 +710,7 @@
     $("btn-copy").addEventListener("click", function () {
       var text = $("copy-preview").textContent;
       var fb = $("copy-feedback");
-      var done = function () { fb.textContent = "已复制 ✓ 请到 ClassBeat 编辑页粘贴"; };
+      var done = function () { fb.textContent = "已复制 ✓ 定稿条款已自动上便利贴，这里只是备用"; };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
       } else fallbackCopy(text, done);

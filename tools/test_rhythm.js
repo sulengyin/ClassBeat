@@ -484,6 +484,20 @@ if (firstBlock) {
   ] } });
   check(one.ruleTips && one.ruleTips.length === 1 && one.note === "拿草稿本",
     "单条规则仍只返回一条", JSON.stringify(one.ruleTips));
+
+  /* 定稿条款自动上便利贴：写入 texts.rulesDigest 后由 rhythm 暴露给 screen。
+     条件规则命中时不重复贴；未命中时作为默认提示语（2026-12-06 用户要求）。 */
+  const digest = ["课间是自己安排的时间", "走廊慢慢走，注意安全"];
+  const withDigest = at("09:20", { texts: { rulesDigest: digest } });
+  check(Array.isArray(withDigest.digestTips) && withDigest.digestTips.length === 2 &&
+        withDigest.digestTips[0] === digest[0],
+    "定稿条款作为 digestTips 暴露给便利贴", JSON.stringify(withDigest.digestTips));
+  const both = at("10:20", { texts: {
+    rulesDigest: digest,
+    tipRules: [{ id: "a", match: { type: "each-break" }, text: "慢慢走" }]
+  } });
+  check(both.ruleTips && both.ruleTips.length === 1 && !both.digestTips,
+    "条件规则命中时不重复贴定稿条款", JSON.stringify(both));
 }
 
 console.log("\n" + pass + "/" + (pass + fail) + " 通过");

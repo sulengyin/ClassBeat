@@ -276,6 +276,10 @@
        可能同时命中多条，整组交给便利贴逐条轮播，而不是只摆第一条。 */
     var rules = s.ruleTips;
     if (rules && rules.length) return rules;
+    /* 规则共创定稿条款：自动上便利贴（无需手动复制）。命中条件规则时不重复贴；
+       同条件规则一样在准备窗口也显示，紧急通知仍由最上面接管。 */
+    var digest = s.digestTips;
+    if (digest && digest.length) return digest;
     if (s._next) return [];
     /* 休息日 / 放学以后的 note 是阶段问候语（第二行），不是规则共创提示语；
        它回主区大字下方显示（见 afterText），不占右侧便利贴。 */

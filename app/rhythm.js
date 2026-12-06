@@ -464,6 +464,14 @@
       card.note = ruleTips[0];
     }
 
+    /* 规则共创定稿条款（teacher 点「确认定稿」写入 texts.rulesDigest）也是提示语，
+       走便利贴自动轮播。优先于 b.tip 时段默认文案，不及条件规则；
+       准备窗口（_next）让位逻辑交给 stickyTip 统一判断。 */
+    if (!(card.ruleTips && card.ruleTips.length)) {
+      var digest = opts && opts.texts && opts.texts.rulesDigest;
+      if (Array.isArray(digest) && digest.length) card.digestTips = digest.slice();
+    }
+
     return card;
   }
 

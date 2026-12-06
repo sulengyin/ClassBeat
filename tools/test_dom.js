@@ -744,6 +744,22 @@ check(heroText().indexOf(":") < 0,
   "去勾课间倒计时：连收尾倒计时也不出", heroText());
 global.Store.setPref("cdPicks", null);
 Screen.render();
+
+/* 定稿条款自动上便利贴 + 数据保留（2026-12-06 用户要求）：
+   teacher 点「确认定稿」写入 texts.rulesDigest，大屏自动贴，无需手动复制；
+   patchTexts 逐字段合并，写入不覆盖条件规则/时段提示语，升级后数据仍在。 */
+const beforeRules = JSON.stringify(global.Store.texts().tipRules || null);
+const beforeTips = JSON.stringify(global.Store.texts().tips || null);
+global.Store.patchTexts({ rulesDigest: ["课间由自己安排", "走廊慢慢走注意安全"] });
+check(JSON.stringify(global.Store.texts().tipRules || null) === beforeRules &&
+      JSON.stringify(global.Store.texts().tips || null) === beforeTips,
+  "写入定稿条款不覆盖条件规则与时段提示语（升级不丢数据）",
+  JSON.stringify(global.Store.texts()));
+global.__rhythmTime = 10 * 60 + 5;   // 课间前段，无准备窗口
+Screen.render();
+check(stickyShown() && stickyText().indexOf("课间由自己安排") >= 0,
+  "定稿条款自动上便利贴（无需手动复制）", stickyText());
+global.Store.patchTexts({ rulesDigest: null });
 global.__rhythmDate = "2026-11-09";
 global.__rhythmTime = 8 * 60 + 10;
 Screen.render();

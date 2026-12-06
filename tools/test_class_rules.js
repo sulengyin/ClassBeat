@@ -104,6 +104,17 @@ badPlans.plans[1].idea = "以自主选择为核心"; // 与 A 相同但仍与 C 
 badPlans.plans[0].idea = badPlans.plans[1].idea = badPlans.plans[2].idea = "相同理念";
 check(AI.validatePayload(badPlans).ok === false, "三方案理念全同时被拒");
 
+/* 9c. 否定语境：模型写「不该罚站」「禁止羞辱」是反对，不是宣扬；不能误判非法（2026-12-06 实测） */
+const negBanned = validPayload();
+negBanned.analysis.consensus.push({ type: "suggest", text: "大家认为不应该罚站，改成安静区更合适" });
+check(AI.validatePayload(negBanned).ok === true, "否定语境的禁用词放行（不该罚站）");
+const negTail = validPayload();
+negTail.analysis.consensus.push({ type: "suggest", text: "罚站是不对的，我们没有采用" });
+check(AI.validatePayload(negTail).ok === true, "后置否定的禁用词放行（罚站是不对的）");
+const posBanned = validPayload();
+posBanned.analysis.consensus.push({ type: "suggest", text: "建议罚站违纪同学" });
+check(AI.validatePayload(posBanned).ok === false, "宣扬性禁用词仍然被拒（建议罚站）");
+
 /* 9b. 常见模型输出容错（2026-12-06 实测误兜底修复） */
 const strArrays = validPayload();
 strArrays.analysis.hotTopics = ["想出去玩", "注意安全"];
