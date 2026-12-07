@@ -135,6 +135,10 @@ jobs:
       - name: 版本与 lock 一致性守卫
         run: node tools/test_version_lock.js
 
+      # 花谷背景性能：一体机触摸下拉曾因全速 WebGL 渲染卡 1-2 秒
+      - name: 花谷渲染性能回归
+        run: node tools/test_flower_perf.js
+
       - name: 数据自洽
         run: python3 tools/check_p1.py
 

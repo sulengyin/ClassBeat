@@ -29,8 +29,10 @@
 
     var renderer;
     try{
+      /* 抗锯齿关掉：画布本身只有 .6 不透明度还叠了径向遮罩，边缘锯齿被柔化，
+         肉眼看不出差别，但省掉了 MSAA 的逐像素开销（2026-12-07 一体机卡顿排查）。 */
       renderer = new THREE.WebGLRenderer({
-        canvas: canvas, antialias: true, alpha: false,
+        canvas: canvas, antialias: false, alpha: false,
         powerPreference: 'high-performance'
       });
     }catch(e){ canvas.style.display='none'; return null; }
@@ -639,6 +641,7 @@
     state.points = buildMeadow(cfg);
     state.inst = buildInstanced(cfg);
     state.particles = buildParticleFlowers(cfg);
+    if(reduced) renderOnce(); // 静态模式下场景重建了，补画一帧，否则画布会空白
   }
 
   function onPointerMove(e){
@@ -654,6 +657,7 @@
     camera.updateProjectionMatrix();
     if(state.points){ state.points.material.uniforms.uHeight.value = viewH(); }
     if(state.particles){ state.particles.material.uniforms.uHeight.value = viewH(); }
+    if(reduced) renderOnce();
     if(options.onResize) options.onResize();
   }
   function onVisibility(){ state.last = nowMs(); }
@@ -662,13 +666,24 @@
   global.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibility);
 
+  /* 教室一体机 GPU/CPU 偏弱，51000 粒子逐帧全量重绘曾把主线程长期占满，
+     触摸下拉要等 1-2 秒（2026-12-07 真机反馈）。背景流动 24fps 肉眼无差，
+     却能把渲染开销砍掉六成；关掉动效时干脆停渲染，只在主题/尺寸变化时按需画一帧。 */
+  var FRAME_MS = 1000 / 24;
+  var lastRender = 0;
+  function renderOnce(){
+    if(!disposed) renderer.render(scene, camera);
+  }
   function animate(now){
     if(disposed) return;
     rafId = global.requestAnimationFrame(animate);
+    if(reduced) return;                      // 静态模式：完全不渲染，零开销
+    if(now - lastRender < FRAME_MS) return;  // 帧率上限，避免占满主线程
+    lastRender = now;
     var dt = Math.min(0.05, (now - state.last)/1000);
     state.last = now;
     var cfg = THEMES[state.theme];
-    var speed = cfg.speed * (reduced ? 0 : 1);
+    var speed = cfg.speed;
 
     state.progress = (state.progress + speed*dt) % 1;
     var p = curve.getPointAt(state.progress);
@@ -682,12 +697,10 @@
     camera.rotateX(state.mouseS.y*0.032);
     camera.updateMatrixWorld();
 
-    if(!reduced){
-      var sec = now/1000;
-      state.windTime.value = sec;
-      if(state.points) state.points.material.uniforms.uTime.value = sec;
-      if(state.particles) state.particles.material.uniforms.uTime.value = sec;
-    }
+    var sec = now/1000;
+    state.windTime.value = sec;
+    if(state.points) state.points.material.uniforms.uTime.value = sec;
+    if(state.particles) state.particles.material.uniforms.uTime.value = sec;
 
     renderer.render(scene, camera);
   }
@@ -708,7 +721,16 @@
 
   var api = {
     setTheme: applyTheme,
-    setMotion: function(on){ reduced = !on; },
+    setMotion: function(on){
+      var was = reduced;
+      reduced = !on;
+      if(reduced && !was){
+        renderOnce();          // 刚关动效：留一张静态画面，之后循环里不再渲染
+      }else if(!reduced && was){
+        state.last = nowMs();  // 刚开动效：重置时间基准，避免第一帧跳一大步
+        lastRender = 0;
+      }
+    },
     toggleTheme: function(){ applyTheme(state.theme==='day' ? 'night' : 'day'); return state.theme; },
     resize: onResize,
     dispose: dispose,
