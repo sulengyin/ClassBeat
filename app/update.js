@@ -152,10 +152,15 @@
       return Promise.reject(e);
     }
     var opt = { method: method || "GET", cache: "no-store" };
+    /* PRR-01 SEC-03：写接口要求令牌。更新检查/重启走同源，令牌从 remote.js 取。 */
+    var tok = root.Remote && root.Remote.token;
+    var headers = {};
+    if (tok) headers["X-ClassBeat-Token"] = tok;
     if (method === "POST") {
-      opt.headers = { "Content-Type": "application/json" };
+      headers["Content-Type"] = "application/json";
       opt.body = "{}";
     }
+    if (tok || method === "POST") opt.headers = headers;
     return root.fetch(base + path, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         return { ok: !!r.ok, status: r.status, data: d || {} };

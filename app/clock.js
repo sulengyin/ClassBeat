@@ -20,6 +20,10 @@
 
   var skew = 0;                       /* 服务端时间 - 本机时间 */
   var syncedAt = 0;
+  /* PRR-01 BIZ-01：校时被拒不能静默。unset=还没连上服务；ok=采纳；
+     rejected-invalid/rejected-skew=拿到服务端时间但不敢采纳——这时本机时钟
+     很可能走偏，大屏会显示错误的时间/教师/课程，必须让教师看见。 */
+  var syncState = "unset";
 
   var q = null;
   try {
@@ -85,12 +89,13 @@
   function sync(serverMs) {
     if (q.get("nosync") === "1") return false;
     var n = Number(serverMs);
-    if (!isFinite(n) || n <= 0) return false;
+    if (!isFinite(n) || n <= 0) { syncState = "rejected-invalid"; return false; }
     if (n < 1e12) n *= 1000;          /* 有的服务只给到秒 */
     var delta = n - Date.now();
-    if (Math.abs(delta) > MAX_SKEW) return false;
+    if (Math.abs(delta) > MAX_SKEW) { syncState = "rejected-skew"; return false; }
     skew = delta;
     syncedAt = Date.now();
+    syncState = "ok";
     return true;
   }
 
@@ -104,6 +109,17 @@
     sync: sync,
     skewMs: function () { return skew; },
     syncedAt: function () { return syncedAt; },
+    /* 给大屏渲染用：只有「拿到服务端时间却拒绝采纳」才算异常，
+       服务根本没连上（unset）是设计内的离线运行，不提示。 */
+    status: function () {
+      return {
+        state: syncState,
+        rejected: syncState === "rejected-invalid" || syncState === "rejected-skew",
+        synced: syncState === "ok",
+        at: syncedAt,
+        skew: skew
+      };
+    },
     offsetMinutes: OFFSET_MIN
   };
 })(typeof window !== "undefined" ? window : globalThis);

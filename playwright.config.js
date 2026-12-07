@@ -69,7 +69,9 @@ module.exports = defineConfig({
   webServer: {
     command: `"${SERVER_BIN}" --port ${PORT} --base server`,
     // 服务端和浏览器必须同一个时区，否则「这条消息过期没有」两边会差 8 小时
-    env: { TZ: "Asia/Shanghai" },
+    // CLASSBEAT_TEST_NO_AUTH 仅供本地自动化测试：Playwright 的 request fixture
+    // 直接打接口、不经过页面 JS，无法自带令牌。生产安装包绝不会设这个变量。
+    env: { TZ: "Asia/Shanghai", CLASSBEAT_TEST_NO_AUTH: "1" },
     url: `${BASE_URL}/api/ping`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

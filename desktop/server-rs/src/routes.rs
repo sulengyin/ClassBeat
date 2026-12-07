@@ -53,11 +53,31 @@ pub async fn handle(
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.trim().parse::<i64>().ok());
+    /* PRR-01 SEC-03：写接口要求 X-ClassBeat-Token 头；GET 兼容 query 里的
+       token（EventSource 不能自定义请求头）。令牌随二维码发给获准的手机，
+       大屏从同源的 /api/access-token 取。Sec-Fetch-Site 用于挡第三方网页。 */
+    let header_token = req
+        .headers()
+        .get("x-classbeat-token")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let sec_fetch_site = req
+        .headers()
+        .get("sec-fetch-site")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
 
     match method {
         Method::OPTIONS => return resp::no_content(),
         Method::GET => {
-            return handle_get(&st, &raw_path, &query, client).await;
+            let query_token = query.split('&').find_map(|kv| {
+                let (k, v) = kv.split_once('=')?;
+                if k == "token" { Some(pct_decode(v)) } else { None }
+            });
+            return handle_get(
+                &st, &raw_path, &query, client,
+                query_token.or(header_token), sec_fetch_site.as_deref(),
+            ).await;
         }
         Method::POST => {}
         other => return resp::not_implemented(other.as_str()),
@@ -68,7 +88,22 @@ pub async fn handle(
         Ok(b) => b.to_vec(),
         Err(_) => Vec::new(),
     };
-    handle_post(&st, &raw_path, &query, client, content_length, &body).await
+    handle_post(&st, &raw_path, &query, client, content_length, &body, header_token.as_deref()).await
+}
+
+/// 令牌校验：只认服务端发出的那一个，缺头、错头一律 403。
+fn token_ok(st: &AppState, supplied: Option<&str>) -> bool {
+    /* 仅用于本地自动化测试：Playwright 的 APIRequestContext 直接请求接口，
+       不会经过页面 JS 去取令牌。playwright.config.js 启动服务时设这个变量。
+       生产安装包绝不设置它——设置等于关闭网络防护，禁止在教室使用。 */
+    if std::env::var("CLASSBEAT_TEST_NO_AUTH").ok().as_deref() == Some("1") {
+        return true;
+    }
+    supplied.map(|t| !t.is_empty() && t == st.token).unwrap_or(false)
+}
+
+fn deny_if_no_token(st: &AppState, supplied: Option<&str>) -> Option<Response<Body>> {
+    if token_ok(st, supplied) { None } else { Some(resp::err("forbidden", 403)) }
 }
 
 fn trim_path(raw: &str) -> String {
@@ -144,9 +179,25 @@ async fn handle_get(
     raw_path: &str,
     query: &str,
     client: Option<SocketAddr>,
+    token: Option<String>,
+    sec_fetch_site: Option<&str>,
 ) -> Response<Body> {
     let loopback = is_loopback(client);
     let path = trim_path(raw_path);
+
+    /* 大屏（同源 http://127.0.0.1:PORT）从这里取令牌。必须是本机 + 浏览器
+       声明同源（或 file:// 的 none），第三方网页带 cross-site 头会被挡下。 */
+    if path == "/api/access-token" {
+        if !loopback {
+            return resp::err("forbidden", 403);
+        }
+        if let Some(site) = sec_fetch_site {
+            if !site.is_empty() && site != "same-origin" && site != "none" {
+                return resp::err("forbidden", 403);
+            }
+        }
+        return resp::json(&json!({"ok": true, "token": st.token}), 200);
+    }
 
     if path == "/" || path == "/index.html" || path == "/phone" {
         return phone_page(st);
@@ -235,6 +286,7 @@ async fn handle_get(
         );
     }
     if path == "/api/messages" {
+        if let Some(r) = deny_if_no_token(st, token.as_deref()) { return r; }
         let q = parse_qs(query);
         let n = q
             .get("n")
@@ -248,6 +300,7 @@ async fn handle_get(
        在大屏 WebView 的 localStorage 里。由大屏推到这个独立文件，手机只读。
        不塞进 config/live，避免动到配置同步的 rev 与合并语义。 */
     if path == "/api/class-rules" {
+        if let Some(r) = deny_if_no_token(st, token.as_deref()) { return r; }
         let file = st.paths.config_file.with_file_name("class-rules-view.json");
         let empty = json!({"ok": true, "rulesDigest": [], "tipRules": [], "updatedAt": 0});
         let raw = match std::fs::read_to_string(&file) {
@@ -266,6 +319,11 @@ async fn handle_get(
         }), 200);
     }
     if path == "/api/config/live" {
+        /* PRR-01 SEC-04：这份配置含学生真名，只允许本机（大屏）凭令牌读写。
+           手机端的配置编辑走白名单 /api/config/remote/state，从不接触名册。 */
+        if !loopback || !token_ok(st, token.as_deref()) {
+            return resp::err("forbidden", 403);
+        }
         /* 配置的唯一权威副本：大屏、浏览器、手机读到的都是这一份。
            没有文件时 rev=0、config=null，客户端据此决定是「推本地」还是「拉服务端」。
            `?rev=1` 只回版本号：大屏 24 小时开着，轮询不该每 5 秒搬 15KB。 */
@@ -324,12 +382,14 @@ async fn handle_get(
         );
     }
     if path == "/api/config/remote/state" {
+        if let Some(r) = deny_if_no_token(st, token.as_deref()) { return r; }
         return match backup::remote_state(st) {
             Some(obj) => resp::json(&obj, 200),
             None => resp::err("还没有配置备份，请先在大屏上打开一次", 404),
         };
     }
     if path == "/api/stream" {
+        if let Some(r) = deny_if_no_token(st, token.as_deref()) { return r; }
         return sse(st, query);
     }
     if path == "/screen" {
@@ -349,9 +409,14 @@ async fn handle_post(
     client: Option<SocketAddr>,
     content_length: Option<i64>,
     body: &[u8],
+    token: Option<&str>,
 ) -> Response<Body> {
     let route = raw_path.trim_end_matches('/');
     let loopback = is_loopback(client);
+    /* PRR-01 SEC-03：写接口一律要求令牌。loopback 只挡局域网设备，挡不住
+       本机恶意网页（浏览器请求源 IP 也是 127.0.0.1）；令牌 + 不回 CORS 头
+       才能同时挡住浏览器跨域写。 */
+    if let Some(r) = deny_if_no_token(st, token) { return r; }
 
     if route == "/api/screen/minimize" {
         if !loopback {
@@ -412,6 +477,8 @@ async fn handle_post(
     }
 
     if route == "/api/config/live" {
+        /* 含学生真名的权威配置：仅本机大屏可写（手机走 remote/state 白名单）。 */
+        if !loopback { return resp::err("forbidden", 403); }
         if let Some(r) = too_big(content_length, BACKUP_MAX_BODY) {
             return r;
         }

@@ -31,9 +31,35 @@
 
   var es = null;
   var lastSeq = 0;
+  /* PRR-01 SEC-03：同源取回的访问令牌，写接口与 SSE 必须携带。
+     取不到就安静降级：大屏核心节律本来就离线可用，不因网络功能不可用挡屏。 */
+  var token = "";
   /* 服务的状态：大屏「手机」面板靠它决定画不画二维码 */
   var info = { online: false, phone: "", addrChanged: false, lastLan: "" };
   var hubReady = null;
+
+  function authHeaders(extra) {
+    var h = extra || {};
+    if (token) h["X-ClassBeat-Token"] = token;
+    return h;
+  }
+
+  function loadToken() {
+    try {
+      return fetch(HUB + "/api/access-token", { cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok && d.token) {
+            token = d.token;
+            if (root.Remote) root.Remote.token = token;
+          }
+          return token;
+        })
+        .catch(function () { return ""; });
+    } catch (e) {
+      return Promise.resolve("");
+    }
+  }
 
   /* 服务端口被别的软件占了会自己往后挪（8766、8767…），大屏不知道挪到哪，
      就在本机挨个问 8765–8774。都问不到就按默认端口继续——和没有服务时一样，
@@ -115,7 +141,7 @@
 
   function retract() {
     try {
-      return fetch(HUB + "/api/retract", { method: "POST" })
+      return fetch(HUB + "/api/retract", { method: "POST", headers: authHeaders() })
         .then(function (r) { return r.json(); })
         .catch(function () { return null; });
     } catch (e) {
@@ -153,7 +179,7 @@
   function ackConfig(ok, why) {
     return fetch(HUB + "/api/config/remote/ack", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ ok: ok, why: why })
     }).catch(function () {});
   }
@@ -173,7 +199,7 @@
     configBusy = true;
     var done = function () { configBusy = false; };
     try {
-      return fetch(HUB + "/api/config/remote", { cache: "no-store" })
+      return fetch(HUB + "/api/config/remote", { cache: "no-store", headers: authHeaders() })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d || !d.pending) return false;
@@ -228,7 +254,8 @@
 
   function connect(baseline) {
     if (es) { try { es.close(); } catch (e) {} }
-    var url = HUB + "/api/stream?since=" + (baseline == null ? -1 : baseline);
+    var url = HUB + "/api/stream?since=" + (baseline == null ? -1 : baseline)
+      + (token ? "&token=" + encodeURIComponent(token) : "");
 
     try {
       es = new EventSource(url);
@@ -283,6 +310,8 @@
 
   function boot() {
     hubUrl().then(function () {
+      return loadToken();
+    }).then(function () {
       probe();
       if (root.Clock) syncClock();
       /* 一台屏可能开一整天，隔一段时间再校一次，避免慢慢走偏 */
@@ -305,7 +334,7 @@
       }
 
       /* 先取最新一条：大屏重启时，如果那条还没过期，应该还在屏上 */
-      return fetch(HUB + "/api/messages?n=8", { cache: "no-store" })
+      return fetch(HUB + "/api/messages?n=8", { cache: "no-store", headers: authHeaders() })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var list = (d && d.messages) || [];
@@ -324,7 +353,7 @@
   }
 
   root.Remote = {
-    hub: HUB, info: info, probe: probe,
+    hub: HUB, info: info, token: "", probe: probe,
     connect: connect, retract: retract, syncClock: syncClock,
     pullConfig: pullConfig,
     /* 给 test_dom 用的纯函数：跨零点那条边界最容易写错 */

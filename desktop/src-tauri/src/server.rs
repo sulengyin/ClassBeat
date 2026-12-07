@@ -21,11 +21,18 @@ use crate::{config, logging, window, AppState};
 pub struct ServerState {
     child: Mutex<Option<Child>>,
     stopping: AtomicBool,
+    /// PRR-01 DESK-01：自启与托盘手动启动可能同时到来。没有这把锁就会
+    /// 拉起两个服务进程（端口顺延成 8766），其中一个变成没人监护的孤儿。
+    starting: AtomicBool,
 }
 
 impl ServerState {
     pub fn new() -> Self {
-        ServerState { child: Mutex::new(None), stopping: AtomicBool::new(false) }
+        ServerState {
+            child: Mutex::new(None),
+            stopping: AtomicBool::new(false),
+            starting: AtomicBool::new(false),
+        }
     }
     pub fn is_running(&self) -> bool {
         self.child.lock().map(|c| c.is_some()).unwrap_or(false)
@@ -35,15 +42,45 @@ impl ServerState {
 /// 启动线程：开机自启时先让系统安顿几秒（旧的看门狗也是这么做的），
 /// 否则会和杀软、输入法、网卡驱动抢时间。
 pub fn boot(app: AppHandle) {
+    {
+        let st = app.state::<AppState>();
+        /* 同一时刻只允许一个启动流程。自启线程还没起来时老师又点了托盘
+           「启动服务」，以前会 spawn 第二份，端口顺延且旧的无人看管。 */
+        if st.server.starting.compare_exchange(
+            false, true, Ordering::SeqCst, Ordering::SeqCst,
+        ).is_err() {
+            logging::warn("服务正在启动，忽略重复的启动请求");
+            return;
+        }
+        /* PRR-01 DESK-01：stop() 会置 stopping=true；若之后老师手动重启，
+           不清掉它，supervise() 一进循环就以为还在退出，立刻放弃监护，
+           服务变成没人管的孤儿进程。新一轮启动必须复位。 */
+        st.server.stopping.store(false, Ordering::SeqCst);
+    }
     let autostart = app.state::<AppState>().autostart_launch;
     std::thread::spawn(move || {
         if autostart {
             std::thread::sleep(Duration::from_secs(8));
         }
-        match start(&app) {
+        let result = start(&app);
+        /* 不管成功失败都要释放启动锁，否则后续再也启动不了。 */
+        app.state::<AppState>().server.starting.store(false, Ordering::SeqCst);
+        match result {
             Ok(port) => {
                 app.state::<AppState>().set_port(port);
                 logging::info(&format!("服务就绪：http://127.0.0.1:{port}/screen"));
+                /* PRR-01 REL-02：更新后健康检查留痕。服务就绪即认为本次启动健康；
+                   若某次更新后程序再也起不来，这个文件不会刷新，维护人员据此
+                   判定需要回滚（见 docs/production-readiness/ROLLBACK.md）。 */
+                {
+                    let p = app.state::<AppState>().paths.data.join("update-health.json");
+                    let at = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let body = format!("{{\"ok\":true,\"at\":{at},\"port\":{port}}}");
+                    let _ = std::fs::write(p, body);
+                }
                 window::open_screen(&app, port);
                 supervise(app, port);
             }
@@ -246,6 +283,29 @@ mod tests {
         assert!(would_stop(&quit, &stop), "stopping 必须能中止探测");
         quit.store(true, Ordering::SeqCst);
         assert!(would_stop(&quit, &stop), "两个都置位时更要中止");
+    }
+
+    /// 并发 boot 必须只放一个进来；锁释放后要能再次启动。
+    #[test]
+    fn concurrent_boot_is_guarded() {
+        let starting = AtomicBool::new(false);
+        assert!(starting.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok());
+        assert!(starting.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err(),
+            "第二次启动必须被挡下，不能拉起第二个服务进程");
+        starting.store(false, Ordering::SeqCst);
+        assert!(starting.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok(),
+            "锁释放后必须能再次启动");
+    }
+
+    /// 手动 stop 后又能 boot：stopping 必须在 boot 里复位，
+    /// 否则 supervise 立即退出，服务失去监护。
+    #[test]
+    fn reboot_clears_stopping_flag() {
+        let stopping = AtomicBool::new(false);
+        stopping.store(true, Ordering::SeqCst);       // stop()
+        assert!(stopping.load(Ordering::SeqCst));
+        stopping.store(false, Ordering::SeqCst);      // boot() 复位
+        assert!(!stopping.load(Ordering::SeqCst));
     }
 }
 

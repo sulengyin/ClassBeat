@@ -57,9 +57,14 @@
   function post(text) {
     if (!root.fetch) return;
     try {
+      /* PRR-01 SEC-03：写接口要求令牌。取不到就安静跳过，下一次 tick 再试，
+         自动备份失败不能挡住大屏。 */
+      var tok = root.Remote && root.Remote.token;
+      var headers = { "Content-Type": "application/json" };
+      if (tok) headers["X-ClassBeat-Token"] = tok;
       root.fetch("/api/config/snapshot", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: headers,
         body: text,
         keepalive: true,
         cache: "no-store"

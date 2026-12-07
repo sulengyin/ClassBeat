@@ -57,8 +57,12 @@
     var loc = root.location || {};
     var served = /^https?:$/.test(loc.protocol || "") ? loc.protocol + "//" + loc.host + "/" : "";
     var srv = info && info.phone ? String(info.phone).replace(/\/+$/, "") + "/" : "";
-    if (srv && !isLoopback(srv)) return srv;
-    if (served && !isLoopback(served)) return served;
+    /* PRR-01 SEC-03：二维码带上访问令牌。手机凭它读写消息/配置接口；
+       没有令牌的二维码一律 403，扫到旧链接也无法操作班级。 */
+    var tok = (root.Remote && root.Remote.token) || "";
+    var suffix = tok ? "?t=" + encodeURIComponent(tok) : "";
+    if (srv && !isLoopback(srv)) return srv + suffix;
+    if (served && !isLoopback(served)) return served + suffix;
     return "";
   }
 

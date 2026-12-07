@@ -212,9 +212,12 @@
       tipRules: Array.isArray(texts.tipRules) ? texts.tipRules : []
     };
     try {
+      var tok = root.Remote && root.Remote.token;
+      var headers = { "Content-Type": "application/json" };
+      if (tok) headers["X-ClassBeat-Token"] = tok;
       root.fetch("/api/class-rules", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: headers,
         body: JSON.stringify(body)
       }).catch(function () { });
     } catch (e) { }

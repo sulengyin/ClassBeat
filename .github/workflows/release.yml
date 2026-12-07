@@ -41,6 +41,34 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0     # PRR-01 REL-01：分支守卫要比对 tag 提交与 main/stable 的祖先关系
+
+      # PRR-01 REL-01：v* tag 只能从生产主线（main / stable）打。
+      # 比赛/实验分支请用 c-v* 前缀走独立通道，否则会覆盖生产的 latest.json，
+      # 让所有教室设备升级到未经审计的实验版。
+      - name: 生产 tag 分支守卫
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -e
+          # 分开取：stable 分支尚未建立时，不能让它的失败连累 main 也取不到
+          git fetch origin main 2>/dev/null || true
+          git fetch origin stable 2>/dev/null || true
+          allowed=0
+          for b in main stable; do
+            if git show-ref --verify --quiet "refs/remotes/origin/$b"; then
+              if git merge-base --is-ancestor "$GITHUB_SHA" "origin/$b"; then
+                allowed=1
+                echo "tag 提交属于 origin/$b，允许发布生产更新清单"
+                break
+              fi
+            fi
+          done
+          if [ "$allowed" -ne 1 ]; then
+            echo "::error::v* tag 的提交不在 main/stable 分支上，拒绝覆盖生产 latest.json。比赛版请用 c-v* 前缀。"
+            exit 1
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
 

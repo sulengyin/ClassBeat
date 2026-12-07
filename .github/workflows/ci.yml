@@ -105,6 +105,21 @@ jobs:
       - name: 引擎对拍
         run: node tools/test_engine.js
 
+      - name: 备份与局域网服务逻辑
+        run: |
+          node tools/test_backup.js
+          node tools/test_live.js
+
+      # PRR-01 整改：用真实 exportAll/importAll 跑备份→恢复往返，
+      # 验证草稿/历史/选中班级/向导快照确实能恢复，AI 密钥不进备份。
+      - name: 备份恢复往返演练
+        run: node tools/test_restore.js
+
+      # 已修 P0 的静态守卫：CORS 收紧、令牌覆盖、校时提示、
+      # 服务状态机、发布分支守卫、回滚路径，防止改回去。
+      - name: PRR-01 整改回归守卫
+        run: node tools/test_prr01_fixes.js
+
       - name: 数据自洽
         run: python3 tools/check_p1.py
 

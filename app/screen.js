@@ -18,6 +18,14 @@
      两者在 WebView2 里互不同步——2026-12-03 真机 bug 的根因。null=未知，等 boot 时回读。 */
   var fullOn = null;
 
+  /* PRR-01 SEC-03：本机写接口也要令牌（loopback 挡不住本机恶意网页）。 */
+  function apiHeaders(extra) {
+    var h = extra || {};
+    var t = root.Remote && root.Remote.token;
+    if (t) h["X-ClassBeat-Token"] = t;
+    return h;
+  }
+
   function tauriInvoke(cmd, args) {
     var it = root.__TAURI_INTERNALS__;
     if (!it || typeof it.invoke !== "function") return null;
@@ -718,9 +726,32 @@
     });
   }
 
+  /* PRR-01 BIZ-01：校时被拒必须在屏上留痕，不能让错误的时间/教师/课程
+     静默显示一整天。不挡屏、不抢焦点，只是一行固定红条。 */
+  function showClockWarn(msg) {
+    if (typeof document === "undefined") return;
+    var w = document.getElementById("clock-warn");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "clock-warn";
+      w.setAttribute("role", "status");
+      w.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;"
+        + "padding:1vmin 2vmin;background:#DE3B34;color:#fff;text-align:center;"
+        + "font-size:2.4vmin;line-height:1.4;box-shadow:0 .3vmin 1.2vmin rgba(0,0,0,.35)";
+      (document.body || document.documentElement).appendChild(w);
+    }
+    w.textContent = msg;
+    w.hidden = !msg;
+  }
+
   /* ---------- 主渲染 ---------- */
   function render() {
     if (!el.main) return;
+
+    var cs = root.Clock && root.Clock.status ? root.Clock.status() : null;
+    showClockWarn(cs && cs.rejected
+      ? "时间异常：已使用本机时间，请核对电脑日期/时间后重启大屏（屏幕内容可能不准）"
+      : "");
 
     /* 班名也会被配置向导 / 导入当场改掉，不能只在 boot 时写一次 */
     setText(el.cls, CFG.klass());
@@ -1307,7 +1338,7 @@
 
     if (el.btnMin) el.btnMin.addEventListener("click", function () {
       if (!hasServer() || !root.fetch) return;
-      try { root.fetch("/api/screen/minimize", { method: "POST" }).catch(function () { }); } catch (e) { }
+      try { root.fetch("/api/screen/minimize", { method: "POST", headers: apiHeaders() }).catch(function () { }); } catch (e) { }
     });
 
     function openExit() {
@@ -1337,7 +1368,7 @@
       el.exitGo.disabled = true;
       el.exitGo.textContent = "正在退出…";
       try {
-        root.fetch("/api/screen/exit", { method: "POST" })
+        root.fetch("/api/screen/exit", { method: "POST", headers: apiHeaders() })
           .then(function (res) { return res.json(); })
           .then(function (data) {
             if (data && data.ok) {

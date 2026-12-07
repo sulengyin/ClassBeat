@@ -27,6 +27,9 @@ pub struct Paths {
     pub exit_flag: PathBuf,
     /// 配置的唯一权威副本：大屏、浏览器、手机读写的都是这一份
     pub config_file: PathBuf,
+    /// 手机端访问令牌：二维码 URL 带 token，写接口与敏感读接口必须校验。
+    /// 落在数据目录、重启不变；删除后自动轮换，旧二维码随即失效。
+    pub token_file: PathBuf,
 }
 
 impl Paths {
@@ -62,6 +65,7 @@ impl Paths {
             phone_file: base.join("phone.html"),
             exit_flag: pick("exit-request.flag"),
             config_file: pick("config.json"),
+            token_file: pick("access-token.txt"),
             backup_dir,
             base,
             install_root,
@@ -135,6 +139,8 @@ pub struct AppState {
     pub version: Mutex<Option<VersionInfo>>,
     pub restarting: AtomicBool,
     pub stopping: AtomicBool,
+    /// 手机/大屏访问令牌（详见 Paths::token_file）。
+    pub token: String,
 }
 
 impl AppState {
@@ -142,6 +148,7 @@ impl AppState {
         let (tx, _rx) = broadcast::channel(16);
         let home_id = util::home_id(&paths.base);
         let package = read_package_version(&paths.install_root);
+        let token = load_or_create_token(&paths);
         AppState {
             paths,
             home_id,
@@ -169,6 +176,7 @@ impl AppState {
             version: Mutex::new(None),
             restarting: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
+            token,
         }
     }
 
@@ -232,6 +240,43 @@ impl AppState {
     pub fn is_stopping(&self) -> bool {
         self.stopping.load(Ordering::SeqCst)
     }
+}
+
+/// 读取或生成本机访问令牌。持久化到数据目录：重启后二维码链接继续有效；
+/// 管理员删除该文件即可让所有历史二维码失效（现场轮换手段）。
+/// 令牌只用于网络隔离，不是身份认证：它随二维码发给获准的手机，
+/// 不写进日志、不出现在 /api/ping 之类公开接口。
+fn load_or_create_token(paths: &Paths) -> String {
+    use sha2::{Digest, Sha256};
+    if let Ok(s) = std::fs::read_to_string(&paths.token_file) {
+        let t = s.trim();
+        if t.len() >= 32 && t.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return t.to_string();
+        }
+    }
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut h = Sha256::new();
+    h.update(util::home_id(&paths.base).as_bytes());
+    h.update(&nanos.to_be_bytes());
+    h.update(&std::process::id().to_be_bytes());
+    let token: String = h
+        .finalize()
+        .iter()
+        .map(|b| format!("{:02x}", *b))
+        .collect();
+    let _ = std::fs::write(&paths.token_file, &token);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(
+            &paths.token_file,
+            std::fs::Permissions::from_mode(0o600),
+        );
+    }
+    token
 }
 
 /// 安装包版本：只有桌面版带 `resources/build-info.json`；

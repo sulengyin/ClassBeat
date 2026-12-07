@@ -912,10 +912,20 @@
     /* rev 相等：服务端和本地同版本，什么都不用做 */
   }
 
+  /* PRR-01 SEC-03：配置同步写接口同样要带令牌。令牌由 remote.js 从同源
+     的 /api/access-token 取回；取不到时这几次请求会 403，本地配置不受影响，
+     下一次 5 秒轮询会重新拉取再补推。 */
+  function liveHeaders(extra) {
+    var h = extra || {};
+    var t = root.Remote && root.Remote.token;
+    if (t) h["X-ClassBeat-Token"] = t;
+    return h;
+  }
+
   function pullLive(cb) {
     if (!liveOn()) return;
     try {
-      root.fetch("/api/config/live", { cache: "no-store" })
+      root.fetch("/api/config/live", { cache: "no-store", headers: liveHeaders() })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d && d.ok === true) {
@@ -968,7 +978,7 @@
     try {
       root.fetch("/api/config/live", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: liveHeaders({ "Content-Type": "application/json" }),
         body: body
       }).then(function (r) { return r.json(); })
         .then(function (d) {
@@ -993,7 +1003,7 @@
     if (!liveOn() || livePoll) return;
     livePoll = setInterval(function () {
       try {
-        root.fetch("/api/config/live?rev=1", { cache: "no-store" })
+        root.fetch("/api/config/live?rev=1", { cache: "no-store", headers: liveHeaders() })
           .then(function (r) { return r.json(); })
           .then(function (d) {
             /* 没对上基线、或还欠着一笔没推的，版本号没变也得拉一次 */
@@ -1345,7 +1355,16 @@
       overrides: read(KEY.overrides, {}) || {},
       config: out,
       phrases: allPhrases(),
-      prefs: prefs()
+      prefs: prefs(),
+      /* PRR-01 DATA-01：以前只导出生效配置，本机选中的班级、配置向导快照、
+         规则共创草稿与历史都不在备份里——「有备份」却恢复不出老师正在做的事。
+         撤销栈(history)与编辑锁(lock)是过程状态，按原设计仍不导出。 */
+      extras: {
+        picked: read(KEY.picked, null),
+        snapshot: read(KEY.snapshot, null),
+        labDraft: read("classbeat.lab.draft.v1", null),
+        labHistory: read("classbeat.lab.draft.history.v1", null)
+      }
     };
   }
 
@@ -1609,6 +1628,31 @@
     if ("prefs" in obj) {
       if (!isPlain(obj.prefs)) return { ok: false, why: "设置里的「本机偏好」格式不对" };
       plan.push([KEY.prefs, obj.prefs]);
+    }
+    /* PRR-01 DATA-01：恢复备份时把「老师正在做的事」也带回来。
+       每项都按各自形状校验，任一项坏了整份仍拒绝，保持原子性。 */
+    if ("extras" in obj) {
+      if (!isPlain(obj.extras)) return { ok: false, why: "设置里的「附加数据」格式不对" };
+      var ex = obj.extras;
+      if ("picked" in ex && ex.picked != null && !isPlain(ex.picked)) {
+        return { ok: false, why: "设置里的「选中班级」格式不对" };
+      }
+      if ("snapshot" in ex && ex.snapshot != null && !isPlain(ex.snapshot)) {
+        return { ok: false, why: "设置里的「配置快照」格式不对" };
+      }
+      if ("labDraft" in ex && ex.labDraft != null && !isPlain(ex.labDraft)) {
+        return { ok: false, why: "设置里的「规则共创草稿」格式不对" };
+      }
+      if ("labHistory" in ex && ex.labHistory != null && !Array.isArray(ex.labHistory)) {
+        return { ok: false, why: "设置里的「规则共创历史」格式不对" };
+      }
+      if ("picked" in ex && ex.picked != null) plan.push([KEY.picked, ex.picked]);
+      if ("snapshot" in ex && ex.snapshot != null) plan.push([KEY.snapshot, ex.snapshot]);
+      /* AI 密钥只在 classbeat.ai.key 里，故意不进备份——隐私红线。 */
+      if ("labDraft" in ex && ex.labDraft != null) plan.push(["classbeat.lab.draft.v1", ex.labDraft]);
+      if ("labHistory" in ex && ex.labHistory != null) {
+        plan.push(["classbeat.lab.draft.history.v1", ex.labHistory]);
+      }
     }
     if (!plan.length) return { ok: false, why: "文件里没有可导入的内容" };
 

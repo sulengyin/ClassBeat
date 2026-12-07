@@ -6,18 +6,16 @@ use serde_json::{json, Value};
 
 use crate::pyjson;
 
-const CORS_ORIGIN: &str = "*";
-const CORS_METHODS: &str = "GET, POST, OPTIONS";
-const CORS_HEADERS: &str = "Content-Type";
-
+/* PRR-01 SEC-02：CORS 从 "*" 收紧为「不发送任何 CORS 头」。
+   大屏（http://127.0.0.1:PORT/screen）与手机（http://<LAN-IP>:PORT/phone）
+   都与本服务同源，同源请求本来就不需要 CORS 头；任何第三方网页的跨域读取
+   都会被浏览器同源策略挡下。写接口额外要求 X-ClassBeat-Token 头：自定义头
+   会触发预检，而我们不回 CORS 头，恶意网页的预检直接失败，无法发出写请求。 */
 pub fn builder(code: u16, ctype: &str) -> axum::http::response::Builder {
     Response::builder()
         .header(header::SERVER, "RhythmHub/1.0")
         .status(StatusCode::from_u16(code).unwrap_or(StatusCode::OK))
         .header(header::CONTENT_TYPE, ctype)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, CORS_ORIGIN)
-        .header(header::ACCESS_CONTROL_ALLOW_METHODS, CORS_METHODS)
-        .header(header::ACCESS_CONTROL_ALLOW_HEADERS, CORS_HEADERS)
         .header(header::CACHE_CONTROL, "no-store")
 }
 
