@@ -27,6 +27,7 @@ const APP_JS: &[&str] = &[
     "clock.js",
     "config.js",
     "subjects.js",
+    "slots.js",  // 时段定义唯一真源，必须在 rhythm.js 之前
     "rhythm.js",
     "pinyin.js",
     "store.js",

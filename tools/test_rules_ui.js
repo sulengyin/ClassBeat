@@ -71,7 +71,7 @@ function load(f) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   new Function("module", "exports", "require", "self", code)(undefined, undefined, undefined, global);
 }
-["app/class-rules/data.js", "app/class-rules/tips.js", "app/class-rules/ai.js"].forEach(load);
+["app/slots.js", "app/class-rules/data.js", "app/class-rules/tips.js", "app/class-rules/ai.js"].forEach(load);
 const Tips = global.window.ClassRulesTips;
 const AI = global.window.ClassRulesAI;
 

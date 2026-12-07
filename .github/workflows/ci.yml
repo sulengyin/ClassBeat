@@ -99,6 +99,11 @@ jobs:
       - name: 便利贴条件时段与保存同步回归
         run: node tools/test_sticky_sync.js
 
+      # 时段定义同源：大屏作息是唯一真源，实验室下拉/别名/匹配/AI词表
+      # 全部转调公共模块，防止「改大屏时段实验室不跟着变」复发。
+      - name: 时段定义同源回归
+        run: node tools/test_slots_source.js
+
       # 服务端口被别的软件占了会顺延，大屏要自己找过去
       - name: 大屏找服务
         run: node tools/test_remote.js

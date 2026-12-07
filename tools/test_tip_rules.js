@@ -13,7 +13,7 @@ function load(f) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   new Function("module", "exports", "require", "self", code)(undefined, undefined, undefined, global);
 }
-["app/data.js", "app/engine/schedule.js", "app/rhythm.js", "app/runtime.js",
+["app/slots.js", "app/data.js", "app/engine/schedule.js", "app/rhythm.js", "app/runtime.js",
  "app/class-rules/data.js", "app/class-rules/tips.js", "app/class-rules/ai.js"].forEach(load);
 
 const Tips = global.window.ClassRulesTips;

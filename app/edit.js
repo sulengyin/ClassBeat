@@ -1173,12 +1173,33 @@
            不断档。旧名保留原提示语——同名段（两张课间）和别的课还
            在用，不动它；老师不想要就到文字页清空。 */
         if (oldName && newName && oldName !== newName) {
+          var patch = {};
           var tips = S.texts().tips || {};
           if (tips[oldName] && !tips[newName]) {
             var moved = Object.assign({}, tips);
             moved[newName] = moved[oldName];
-            S.patchTexts({ tips: moved });
+            patch.tips = moved;
           }
+          /* 2026-12-07 同源改造：条件规则的时段也要跟着改名迁移。
+             以前只迁 texts.tips，tipRules[].match.slot 仍指向旧名，
+             大屏永远匹配不上——老师看不到提示，却查不出原因。
+             用规范名（canon）比对，别名（中午→午间）也能正确迁移。 */
+          var canon = root.ClassBeatSlots && root.ClassBeatSlots.canon;
+          function norm(s) { return canon ? canon(s) : String(s == null ? "" : s).trim(); }
+          var oldKey = norm(oldName), newKey = norm(newName);
+          var allTexts = S.texts();
+          var rules = allTexts.tipRules;
+          if (oldKey !== newKey && Array.isArray(rules) && rules.length) {
+            var migrated = rules.map(function (r) {
+              if (!r || !r.match || !r.match.slot) return r;
+              if (norm(r.match.slot) !== oldKey) return r;
+              var nr = Object.assign({}, r, { match: Object.assign({}, r.match, { slot: newKey }) });
+              if (r.description) nr.description = String(r.description).split(oldName).join(newName);
+              return nr;
+            });
+            patch.tipRules = migrated;
+          }
+          if (Object.keys(patch).length) S.patchTexts(patch);
         }
         flash("已保存，大屏已经换了");
       }

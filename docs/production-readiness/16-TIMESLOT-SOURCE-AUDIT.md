@@ -78,7 +78,23 @@ Slots.RULE_TYPES / Slots.BANNED              // 供 tips.js / ai.js 共用
 
 存储结构不变（`tipRules[].match.slot` 仍是中文字符串），旧数据兼容。
 
-## 六、风险提示
+## 六、改造实施（2026-12-07，用户批准后完成）
 
-若不改造，本次两个 bug 的同类问题会在老师改名、自定义时段、改午间标题等场景再次出现，
-且每次只能「发现一个修一个」。改造属架构级变更，需用户批准后再实施。
+**已实施完整同源改造**， Eight 断点处理如下：
+
+| 断点 | 处理 |
+|---|---|
+| A 改名不迁移 | `edit.js:1171-1202` 改名分支同时迁移 `tipRules[].match.slot`，用公共 `canon` 比对别名 |
+| B 自定义时段 | 下拉改读 `Slots.options(RHYTHM_DATA)`，作息里新增时段立刻出现；`normalizeRule` 收 rhythmData 校验合法 |
+| C 双别名表 | 合并为 `slots.js` 的 `ALIASES`，`rhythm.js`/`tips.js` 均转调 `Slots.canon` |
+| D each-break 双份 | 合并为 `slots.js` 的 `eachBreak`/`matchRule`，两份影子实现删除 |
+| E 午间标题覆盖 | `slots.js` 的 `slotHit` 对 `noon` 类型始终认规范名「午间」，改标题不失效 |
+| F AI 第四套词表 | prompt 的 type/时段名由 `Slots.RULE_TYPES`/`SLOT_NAME_TEXT` 拼出；禁用词共用 `Slots.BANNED` |
+| G 标签漂移 | 属显示层文案，不影响匹配，本轮未改（风险中低，留后续） |
+| H 架构根因 | 新增 `app/slots.js`，两个页面都加载；`single.rs` 内联列表同步加入 `slots.js` |
+
+改动文件：`app/slots.js`（新）、`app/rhythm.js`、`app/class-rules/tips.js`、`app/class-rules/ai.js`、
+`app/class-rules/app.js`、`app/edit.js`、两个 index.html、`desktop/tools-rs/src/single.rs`，
+及 7 个测试的加载列表。
+
+**回归**：新增 `tools/test_slots_source.js`（30 项），全量 25 Node + 3 Python 全 PASS。

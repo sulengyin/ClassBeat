@@ -636,8 +636,12 @@
   }
 
   function fillSlotOptions(select, current) {
-    if (!Tips || !Tips.SLOT_META) return;
-    Object.keys(Tips.SLOT_META).forEach(function (name) {
+    /* 2026-12-07 同源改造：时段选项从大屏作息派生，老师改了时段名或
+       自定义了新时段，这里立刻跟着变；不再读硬编码 SLOT_META。
+       取不到作息（独立打开实验室页）时公共模块自动退回 SLOT_META。 */
+    var names = (root.ClassBeatSlots && root.ClassBeatSlots.options(root.RHYTHM_DATA)) ||
+      (Tips && Tips.SLOT_META ? Object.keys(Tips.SLOT_META) : []);
+    names.forEach(function (name) {
       var o = el("option", null, name);
       o.value = name;
       if (name === current) o.selected = true;
@@ -796,7 +800,8 @@
   function applyRuleDraft(idx) {
     var d = state.ruleDrafts[idx];
     if (!d || !Tips || !Tips.normalizeRule) return;
-    var rule = Tips.normalizeRule(d);
+    /* 传作息数据：老师自定义的时段名也要能通过合法性校验。 */
+    var rule = Tips.normalizeRule(d, root.RHYTHM_DATA);
     if (!rule) { ruleFeedback("条件不完整：请选星期、填科目或时段，并写提示语。", true); return; }
     if (!root.Store || typeof root.Store.patchTexts !== "function") {
       ruleFeedback("读不到本地存储，请到编辑页手动设置。", true);

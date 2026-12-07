@@ -16,7 +16,7 @@ function load(f) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   new Function("module", "exports", "require", "self", code)(undefined, undefined, undefined, global);
 }
-["app/data.js", "app/engine/schedule.js", "app/rhythm.js", "app/runtime.js"].forEach(load);
+["app/slots.js", "app/data.js", "app/engine/schedule.js", "app/rhythm.js", "app/runtime.js"].forEach(load);
 const RT = global.window.Runtime;
 const R = global.window.Rhythm;
 

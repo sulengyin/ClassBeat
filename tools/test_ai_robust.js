@@ -21,7 +21,7 @@ function loadBrowserScript(f) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   new Function("module", "exports", "require", "self", code)(undefined, undefined, undefined, global);
 }
-["app/class-rules/data.js", "app/class-rules/tips.js", "app/class-rules/ai.js"].forEach(loadBrowserScript);
+["app/slots.js", "app/class-rules/data.js", "app/class-rules/tips.js", "app/class-rules/ai.js"].forEach(loadBrowserScript);
 const AI = global.ClassRulesAI;
 const D = global.ClassRulesData;
 

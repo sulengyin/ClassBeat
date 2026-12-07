@@ -161,46 +161,16 @@
     return (v == null ? "" : String(v)).trim();
   }
 
-  /* 条件规则匹配（与 class-rules/tips.js:ruleMatches 同逻辑）。
-     主屏 index.html 不加载 class-rules 子模块脚本，故这里独立实现一份，
-     避免大屏依赖规则页模块。ctx 需要今天周几与下一节科目，只有卡片生成处有。 */
-  var SLOT_ALIAS = { "中午": "午间", "午休": "午间", "早读": "晨间自主管理", "放学": "放学以后" };
-  function canonSlot(s) {
-    s = String(s == null ? "" : s).trim();
-    return SLOT_ALIAS[s] || s;
-  }
-  function slotHit(ctx, want) {
-    if (!want) return true;
-    /* 时段名可能被运行时改成「午间休息」，用前缀匹配兼容；
-       类型名（noon/break）也认，便于老师写规范名。 */
-    return ctx.type === want || canonSlot(ctx.name).indexOf(want) === 0;
-  }
+  /* 条件规则匹配：统一走公共模块 app/slots.js（时段定义唯一真源）。
+     2026-12-07 同源改造前，这里和 class-rules/tips.js 各存一份逻辑与别名表，
+     老师改时段名/自定义时段时两边判定不一致，只能「发现一个修一个」。
+     现在两个页面都加载 slots.js，匹配与别名只有一份；本函数保留名字作转调，
+     使 tipRuleTexts 与既有断言无需改动。ctx 仍由卡片生成处提供。 */
+  var Slots = root.ClassBeatSlots;
   function matchTipRule(rule, ctx) {
-    if (!rule || !rule.match || ctx == null) return false;
-    var m = rule.match;
-    if (m.type === "each-break") {
-      return ctx.type === "break" || (ctx.type === "ritual" && /课间/.test(ctx.name || ""));
-    }
-    if (m.type === "before-subject") {
-      return !!(ctx.nextSubject && ctx.nextSubject === m.subject);
-    }
-    if (m.type === "daily") {
-      return slotHit(ctx, canonSlot(m.slot));
-    }
-    if (m.type === "weekday") {
-      var wdOk = (m.days || []).indexOf(Number(ctx.weekday)) >= 0;
-      return wdOk && slotHit(ctx, canonSlot(m.slot));
-    }
-    if (m.type === "weekday-slot") {
-      var days = m.days || [];
-      var dayOk = !days.length || days.indexOf(Number(ctx.weekday)) >= 0;
-      return dayOk && slotHit(ctx, canonSlot(m.slot));
-    }
-    if (m.type === "task") {
-      return !!ctx.isCleanDay && /大扫除|打扫/.test(String(m.task || ""));
-    }
-    return false;
+    return Slots ? Slots.matchRule(rule, ctx) : false;
   }
+  function canonSlot(s) { return Slots ? Slots.canon(s) : String(s == null ? "" : s).trim(); }
   /* 同时命中的规则可能不止一条，全部收回来交给便利贴轮播。
      不再只取第一条——老师写了「每个课间」和「每次数学课前」时，
      两条都该被看见，但不能堆在一屏里，所以由屏幕端逐条放。 */
