@@ -335,7 +335,9 @@ test("「手机」面板出二维码，地址就是手机要打开的那个", as
   await page.locator("#btn-phone").click();
 
   await expect(page.locator("#qr-panel")).toHaveClass(/open/);
-  await expect(page.locator("#qr-url")).toHaveText("http://192.168.1.5:8765/");
+  // PRR-01：二维码现在带访问令牌，地址后面会有 ?t=<hex>；令牌缺失也不算错
+  await expect(page.locator("#qr-url"))
+    .toHaveText(/^http:\/\/192\.168\.1\.5:8765\/(?:\?t=[0-9a-f]+)?$/);
   await expect(page.locator("#qr-empty")).toBeHidden();
   await expect(page.locator("#qr-copy-row")).toBeVisible();
 
@@ -371,7 +373,8 @@ test("地址变了：面板写出上次的地址，提醒重新复制", async ({
 
   await expect(page.locator("#qr-change")).toBeVisible();
   await expect(page.locator("#qr-change")).toContainText("192.168.1.5");
-  await expect(page.locator("#qr-url")).toHaveText("http://192.168.1.9:8765/");
+  await expect(page.locator("#qr-url"))
+    .toHaveText(/^http:\/\/192\.168\.1\.9:8765\/(?:\?t=[0-9a-f]+)?$/);
 });
 
 test("紧急通知走大字区，而不是角落的小提示条", async ({ page, request }) => {
