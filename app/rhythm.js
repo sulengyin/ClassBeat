@@ -466,8 +466,21 @@
 
     /* 规则共创定稿条款（teacher 点「确认定稿」写入 texts.rulesDigest）也是提示语，
        走便利贴自动轮播。优先于 b.tip 时段默认文案，不及条件规则；
-       准备窗口（_next）让位逻辑交给 stickyTip 统一判断。 */
-    if (!(card.ruleTips && card.ruleTips.length)) {
+       准备窗口（_next）让位逻辑交给 stickyTip 统一判断。
+
+       2026-12-07 修复：定稿条款不再无条件全程显示。一旦教师配置了任何
+       生效条件规则（如「每个课间」，写进 texts.tipRules），便利贴就完全
+       由条件规则驱动——否则非课间时段 ruleTips 为空，便利贴回落到
+       digestTips，表现为「设了只在课间出现，却一直显示」。
+       只有当没有任何生效条件规则时，定稿条款才作为兜底全程展示。 */
+    var hasActiveRule = false;
+    var allRules = opts && opts.texts && opts.texts.tipRules;
+    if (Array.isArray(allRules)) {
+      for (var ri = 0; ri < allRules.length; ri++) {
+        if (allRules[ri] && allRules[ri].enabled !== false) { hasActiveRule = true; break; }
+      }
+    }
+    if (!hasActiveRule && !(card.ruleTips && card.ruleTips.length)) {
       var digest = opts && opts.texts && opts.texts.rulesDigest;
       if (Array.isArray(digest) && digest.length) card.digestTips = digest.slice();
     }

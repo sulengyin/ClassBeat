@@ -94,6 +94,11 @@ jobs:
       - name: 条件触发提示语回归
         run: node tools/test_tip_rules.js
 
+      # 2026-12-07 试点反馈：设了「每个课间」便利贴却一直显示；
+      # 改了便利贴内容点保存大屏不变。覆盖条件时段过滤与保存写回大屏。
+      - name: 便利贴条件时段与保存同步回归
+        run: node tools/test_sticky_sync.js
+
       # 服务端口被别的软件占了会顺延，大屏要自己找过去
       - name: 大屏找服务
         run: node tools/test_remote.js

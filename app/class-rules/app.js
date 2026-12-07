@@ -550,6 +550,19 @@
     renderFinal();
     renderCopy();
   }
+  /* 2026-12-07 修复：定稿后老师改了条款文字、点「保存」，要立刻写回大屏便利贴。
+     之前只有「确认定稿」才写 rulesDigest，而确认后按钮禁用、保存按钮只存草稿，
+     导致改完内容大屏不变。这里只在已定稿时写回（未定稿内容不上屏，守住安全约束），
+     并把保存状态 chip 更新为「已同步」，让老师看得见是否生效。 */
+  function syncDigestToScreen() {
+    if (!state.confirmed) return false;
+    if (!root.Store || typeof root.Store.patchTexts !== "function") return false;
+    root.Store.patchTexts({ rulesDigest: state.draft.slice() });
+    if (typeof publishClassRules === "function") publishClassRules();
+    var chip = $("lab-save-chip");
+    if (chip) chip.textContent = "已同步大屏";
+    return true;
+  }
   function renderDraftPreview() {
     var box = $("draft-preview");
     box.innerHTML = "";
@@ -951,9 +964,13 @@
     $("btn-exit").addEventListener("click", backToScreen);
     $("btn-back-cover").addEventListener("click", backToScreen);
 
-    /* 每个环节的「保存」按钮：显式存一份完整草稿，下次打开接着填 */
+    /* 每个环节的「保存」按钮：显式存一份完整草稿，下次打开接着填。
+       已定稿时再把条款写回大屏便利贴，保证「改内容→保存→大屏同步」。 */
     [].slice.call(document.querySelectorAll(".save-page")).forEach(function (btn) {
-      btn.addEventListener("click", function () { saveLabDraft(false); });
+      btn.addEventListener("click", function () {
+        saveLabDraft(false);
+        syncDigestToScreen();
+      });
     });
     $("btn-history").addEventListener("click", function () {
       renderHistory();
