@@ -125,6 +125,11 @@ jobs:
       - name: PRR-01 整改回归守卫
         run: node tools/test_prr01_fixes.js
 
+      # 版本号误改守卫：v0.5.41 曾因 replace_all 把 Cargo.lock 里第三方
+      # winnow 0.5.40 改成 0.5.41，导致 cargo 解析失败、打包挂掉。
+      - name: 版本与 lock 一致性守卫
+        run: node tools/test_version_lock.js
+
       - name: 数据自洽
         run: python3 tools/check_p1.py
 
