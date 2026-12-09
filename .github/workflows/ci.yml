@@ -306,3 +306,23 @@ jobs:
             e2e-results.json
           if-no-files-found: warn
           retention-days: 7
+
+  # 桌面壳（src-tauri）是 Windows 专用，上面的 job 都不编译它——
+  # 2026-12-09 修自启路径时改动了 autostart.rs/lib.rs，本地无 cargo、
+  # CI 又只编 tools-rs/server-rs，等于桌面壳 Rust 代码从未被验证。
+  # 这里补一个 Windows job 跑 cargo check，堵住这个缺口。
+  desktop-shell:
+    name: 桌面壳编译检查（Windows）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: 检查桌面壳 Rust 代码
+        run: cargo check --manifest-path desktop/src-tauri/Cargo.toml
