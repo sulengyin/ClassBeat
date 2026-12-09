@@ -325,4 +325,10 @@ jobs:
           workspaces: desktop/src-tauri -> target
 
       - name: 检查桌面壳 Rust 代码
-        run: cargo check --manifest-path desktop/src-tauri/Cargo.toml
+        shell: pwsh
+        run: |
+          cargo check --manifest-path desktop/src-tauri/Cargo.toml 2>&1 | Tee-Object -FilePath cb-check.log
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content cb-check.log | Where-Object { $_ -match 'error' } | ForEach-Object { "::error::$_" }
+            exit $LASTEXITCODE
+          }
