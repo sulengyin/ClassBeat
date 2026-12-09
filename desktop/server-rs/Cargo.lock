@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "classbeat-server"
-version = "0.5.43"
+version = "0.5.44"
 dependencies = [
  "axum",
  "chrono",
