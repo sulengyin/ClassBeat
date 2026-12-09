@@ -109,10 +109,11 @@ pub fn run() {
                 autostart_launch,
             });
 
-            // 开机自启是"系统注册"的一项：装好后第一次运行补齐，卸载由安装器删。
-            if !autostart_launch {
-                autostart::ensure_enabled();
-            }
+            // 开机自启是"系统注册"的一项：每次启动都校正一次路径，卸载由安装器删。
+            // 不再区分是否自启启动——自启那次也要校正，否则路径失效后即使这次
+            // 侥幸起来了也不会修，下次开机又不行。ensure_enabled 幂等且只在
+            // 路径对不上时才写注册表，所以重复调用没有副作用。
+            autostart::ensure_enabled();
 
             power::keep_awake();
             migrate::run_at_startup(app.handle());

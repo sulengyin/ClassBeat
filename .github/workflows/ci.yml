@@ -139,6 +139,10 @@ jobs:
       - name: 花谷渲染性能回归
         run: node tools/test_flower_perf.js
 
+      # 自启动路径校正 + 桌面旧图标清理：跨代升级/U盘路径导致"没自启+多箭头+双击没反应"
+      - name: 自启与图标修复回归
+        run: node tools/test_autostart_repair.js
+
       - name: 数据自洽
         run: python3 tools/check_p1.py
 

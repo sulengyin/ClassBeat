@@ -278,6 +278,33 @@
   WriteRegStr HKCU "Software\Classes\classbeat" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\classbeat\shell\open\command" "" '"$INSTDIR\classbeat.exe" "%1"'
 
+  ; 桌面旧图标清理：0.3.x 在桌面留过指向已删除的 大屏全屏.bat 的
+  ; 「班级节律屏.lnk」（带小箭头、双击没反应）。旧的清理只扫 $SMSTARTUP
+  ; 且要旧版 server 目录还在才触发——旧目录被清过或装在 U 盘时残留，
+  ; 正好对应"开机没自启 + 桌面多个小箭头 + 双击没反应"。
+  ; 这里无条件扫桌面，凡是名字带 节律 / ClassBeat 的旧图标都删，
+  ; 紧接着下面会重建当前版本的 ClassBeat.lnk（幂等，不会让桌面空着）。
+  ClearErrors
+  FindFirst $0 $1 "$DESKTOP\*节律*.lnk"
+  cb_desktop_old_loop1:
+    StrCmp $1 "" cb_desktop_old_done1 0
+    Delete "$DESKTOP\$1"
+    !insertmacro CB_LOG "删桌面旧图标：$1"
+    FindNext $0 $1
+    Goto cb_desktop_old_loop1
+  cb_desktop_old_done1:
+  FindClose $0
+  ClearErrors
+  FindFirst $0 $1 "$DESKTOP\*ClassBeat*.lnk"
+  cb_desktop_old_loop2:
+    StrCmp $1 "" cb_desktop_old_done2 0
+    Delete "$DESKTOP\$1"
+    !insertmacro CB_LOG "删桌面旧图标：$1"
+    FindNext $0 $1
+    Goto cb_desktop_old_loop2
+  cb_desktop_old_done2:
+  FindClose $0
+
   ; 桌面图标：老师习惯从桌面起。
   ; 注意不能指望模板里的 CreateOrUpdateDesktopShortcut —— 它遇到"更新模式"
   ; （已经有安装记录）会直接 Return，桌面图标就没了；所以这里自己建，幂等。
@@ -413,6 +440,7 @@
 
   ; ---- 4. 快捷方式 ----
   Delete "$DESKTOP\ClassBeat.lnk"
+  Delete "$DESKTOP\班级节律屏.lnk"
   Delete "$SMSTARTUP\ClassBeat.lnk"
   Delete "$SMSTARTUP\班级节律屏.lnk"
 

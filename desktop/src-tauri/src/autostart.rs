@@ -91,6 +91,47 @@ mod imp {
         rc == ERROR_SUCCESS && size > 0
     }
 
+    /// 读 Run 键当前值；没有这一项返回 None。
+    /// 给 ensure_enabled 校正路径用——只看"有没有"不够，还得看"对不对"。
+    pub fn get() -> Option<String> {
+        let key = match open_run_key(false) {
+            Ok(k) => k,
+            Err(_) => return None,
+        };
+        let name = wide(VALUE_NAME);
+        let mut size: u32 = 0;
+        let rc = unsafe {
+            RegQueryValueExW(key, PCWSTR(name.as_ptr()), None, None, None, Some(&mut size))
+        };
+        if rc != ERROR_SUCCESS || size == 0 {
+            unsafe {
+                let _ = RegCloseKey(key);
+            }
+            return None;
+        }
+        let mut buf = vec![0u16; size as usize / 2 + 1];
+        let rc = unsafe {
+            RegQueryValueExW(
+                key,
+                PCWSTR(name.as_ptr()),
+                None,
+                None,
+                Some(buf.as_mut_ptr() as *mut u8),
+                Some(&mut size),
+            )
+        };
+        unsafe {
+            let _ = RegCloseKey(key);
+        }
+        if rc != ERROR_SUCCESS {
+            return None;
+        }
+        while buf.last() == Some(&0) {
+            buf.pop();
+        }
+        Some(String::from_utf16_lossy(&buf))
+    }
+
     pub fn set(value: &str) -> Result<(), String> {
         let key = open_run_key(true)?;
         let name = wide(VALUE_NAME);
@@ -132,6 +173,9 @@ mod imp {
     pub fn is_enabled() -> bool {
         false
     }
+    pub fn get() -> Option<String> {
+        None
+    }
     pub fn set(_value: &str) -> Result<(), String> {
         Err("仅支持 Windows".into())
     }
@@ -159,14 +203,25 @@ pub fn disable() -> Result<(), String> {
     imp::delete()
 }
 
-/// 装好后第一次运行补一次自启；已经在了就不动。
-/// 静默、幂等、失败只记日志（没有自启也能手动开，不该阻断启动）。
+/// 补写 / 校正自启路径；每次启动都跑，静默、幂等、失败只记日志。
+///
+/// 关键点：不能只看"Run 值在不在"，还要看"值是不是指向当前这个 exe"。
+/// 老师从 U 盘/旧路径把程序挪到新位置后，Run 值还在但指向旧路径——
+/// 旧逻辑 `is_enabled()` 为真就直接返回，结果下次开机还是起不来，
+/// 且因为程序没启动，连自愈的机会都没有（死角）。现在只要路径对不上就重写。
 pub fn ensure_enabled() {
-    if is_enabled() {
+    let want = match command_line() {
+        Ok(v) => v,
+        Err(e) => {
+            crate::logging::warn(&format!("解析当前程序路径失败，跳过自启校正：{e}"));
+            return;
+        }
+    };
+    if imp::get().as_deref() == Some(want.as_str()) {
         return;
     }
-    match enable() {
-        Ok(()) => crate::logging::info("已写入开机自启（HKCU Run）"),
+    match imp::set(&want) {
+        Ok(()) => crate::logging::info("已写入/校正开机自启路径（HKCU Run）"),
         Err(e) => crate::logging::warn(&format!("写开机自启失败：{e}")),
     }
 }
