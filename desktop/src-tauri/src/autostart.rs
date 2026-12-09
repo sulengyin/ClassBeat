@@ -126,7 +126,7 @@ mod imp {
         if rc != ERROR_SUCCESS {
             return None;
         }
-        while buf.last() == Some(&0) {
+        while buf.last().copied() == Some(0u16) {
             buf.pop();
         }
         Some(String::from_utf16_lossy(&buf))
