@@ -145,7 +145,7 @@
     panelEl.appendChild(head);
 
     var tabs = h("nav", "ep-tabs");
-    [["today", "今天"], ["duty", "值日"], ["hours", "作息"], ["text", "文字"], ["phrase", "话术"]].forEach(function (t) {
+    [["today", "今天"], ["duty", "值日"], ["hours", "作息"], ["text", "文字"], ["phrase", "话术"], ["smart", "智能"]].forEach(function (t) {
       var b = h("button", "ep-tab", t[1]);
       b.dataset.tab = t[0];
       b.addEventListener("click", function () { tab = t[0]; paintTabs(); renderBody(); });
@@ -291,6 +291,7 @@
     if (tab === "hours") renderHours();
     if (tab === "text") renderText();
     if (tab === "phrase") renderPhrase();
+    if (tab === "smart") renderSmart();
 
     var rows = bodyEl.querySelector(".ep-rows");
     if (rows) rows.scrollTop = prevRows;
@@ -303,6 +304,149 @@
       });
       if (target && target.scrollIntoView) target.scrollIntoView({ block: "nearest" });
     }
+  }
+
+  /* ---------- Tab：智能环境 ---------- */
+  function smartField(labelText, input, note) {
+    var row = h("label", "ep-field");
+    row.appendChild(h("span", "ep-field-label", labelText));
+    row.appendChild(input);
+    if (note) row.appendChild(h("small", "ep-field-note", note));
+    return row;
+  }
+  function smartNumber(value, min, max, step) {
+    var input = document.createElement("input");
+    input.type = "number";
+    input.className = "ep-input";
+    input.min = String(min); input.max = String(max);
+    input.step = String(step || 1);
+    input.value = String(value);
+    return input;
+  }
+  function smartStatus(text, id) {
+    var n = h("p", "ep-note", text);
+    if (id) n.id = id;
+    return n;
+  }
+  function renderSmart() {
+    var v = root.SmartConfig.volume();
+    var w = root.SmartConfig.weather();
+
+    var volumeSec = h("section", "ep-sec");
+    volumeSec.appendChild(h("h3", null, "教室音量提醒"));
+    volumeSec.appendChild(h("p", "ep-note", "麦克风本机分析，不录音、不上传。"));
+    var vEnable = document.createElement("input");
+    vEnable.type = "checkbox"; vEnable.checked = v.enabled; vEnable.id = "smartVolumeEnabled";
+    var vEnableLabel = h("label", "ep-check");
+    vEnableLabel.appendChild(vEnable); vEnableLabel.appendChild(document.createTextNode("开启音量提醒"));
+    volumeSec.appendChild(vEnableLabel);
+    var vGrid = h("div", "ep-smart-grid");
+    var vThreshold = smartNumber(v.threshold, 50, 100, 1);
+    vGrid.appendChild(smartField("提醒阈值（分贝）", vThreshold, "默认75"));
+    volumeSec.appendChild(vGrid);
+    var vAdvanced = document.createElement("details");
+    vAdvanced.className = "ep-smart-adv";
+    vAdvanced.appendChild(h("summary", null, "高级设置"));
+    var vAdvancedGrid = h("div", "ep-smart-grid");
+    var vDuration = smartNumber(v.durationMs / 1000, 1, 10, 1);
+    var vCooldown = smartNumber(v.cooldownMs / 1000, 10, 300, 10);
+    var vOffset = smartNumber(v.offset, 0, 120, 1);
+    vAdvancedGrid.appendChild(smartField("持续时长（秒）", vDuration, "默认3"));
+    vAdvancedGrid.appendChild(smartField("冷却时间（秒）", vCooldown, "默认60"));
+    vAdvancedGrid.appendChild(smartField("校准偏移", vOffset, "默认90"));
+    vAdvanced.appendChild(vAdvancedGrid);
+    volumeSec.appendChild(vAdvanced);
+    var vActions = h("div", "ep-opts");
+    var vSave = h("button", "ep-opt primary", "保存音量设置");
+    vSave.addEventListener("click", function () {
+      var next = root.SmartConfig.saveVolume({
+        enabled: vEnable.checked,
+        threshold: Number(vThreshold.value),
+        durationMs: Number(vDuration.value) * 1000,
+        cooldownMs: Number(vCooldown.value) * 1000,
+        offset: Number(vOffset.value)
+      });
+      var status = root.SmartEnv.applyVolumeConfig();
+      flash(next.enabled ? (status.state === "running" ? "音量提醒已开启" : "设置已保存，麦克风尚未就绪") : "音量提醒已关闭");
+      renderBody();
+    });
+    var vStop = h("button", "ep-opt", "停止监测");
+    vStop.addEventListener("click", function () {
+      root.SmartConfig.saveVolume({ enabled: false });
+      root.SmartEnv.applyVolumeConfig();
+      flash("已停止"); renderBody();
+    });
+    vActions.appendChild(vSave); vActions.appendChild(vStop);
+    volumeSec.appendChild(vActions);
+    bodyEl.appendChild(volumeSec);
+
+    var weatherSec = h("section", "ep-sec");
+    weatherSec.appendChild(h("h3", null, "天气图案与提醒"));
+    weatherSec.appendChild(h("p", "ep-note", "免密钥，选择城市后自动获取天气。"));
+    var wEnable = document.createElement("input");
+    wEnable.type = "checkbox"; wEnable.checked = w.enabled; wEnable.id = "smartWeatherEnabled";
+    var wEnableLabel = h("label", "ep-check");
+    wEnableLabel.appendChild(wEnable); wEnableLabel.appendChild(document.createTextNode("开启天气提醒"));
+    weatherSec.appendChild(wEnableLabel);
+    var cityRow = h("div", "ep-smart-city");
+    var cityName = document.createElement("input");
+    cityName.type = "text"; cityName.className = "ep-input"; cityName.value = w.locationName || "";
+    cityName.placeholder = "城市或区县，如：常州";
+    var citySearch = h("button", "ep-opt", "查询");
+    var citySelect = document.createElement("select");
+    citySelect.className = "ep-input";
+    var emptyOpt = document.createElement("option");
+    emptyOpt.value = ""; emptyOpt.textContent = w.locationName ? ("已选：" + w.locationName) : "请选择城市";
+    citySelect.appendChild(emptyOpt);
+    cityRow.appendChild(cityName); cityRow.appendChild(citySearch); cityRow.appendChild(citySelect);
+    weatherSec.appendChild(cityRow);
+    var weatherStatus = smartStatus(w.locationName ? ("已选：" + w.locationName) : "选择城市后保存即可", "smartWeatherStatus");
+    weatherSec.appendChild(weatherStatus);
+
+    citySearch.addEventListener("click", function () {
+      weatherStatus.textContent = "正在查询…";
+      root.ClassBeatWeather.searchCity(null, cityName.value).then(function (result) {
+        citySelect.innerHTML = "";
+        if (!result.ok || !result.locations.length) {
+          var opt = document.createElement("option"); opt.value = ""; opt.textContent = result.message || "没有结果";
+          citySelect.appendChild(opt); weatherStatus.textContent = result.message || "没有结果"; return;
+        }
+        result.locations.forEach(function (loc) {
+          var opt = document.createElement("option");
+          opt.value = loc.id;
+          opt.textContent = [loc.admin, loc.name].filter(Boolean).join(" · ");
+          citySelect.appendChild(opt);
+        });
+        weatherStatus.textContent = "请选择城市";
+      });
+    });
+
+    var wActions = h("div", "ep-opts");
+    var wSave = h("button", "ep-opt primary", "保存天气设置");
+    wSave.addEventListener("click", function () {
+      var selected = citySelect.value || w.locationId;
+      var selectedName = citySelect.value ? citySelect.options[citySelect.selectedIndex].text : w.locationName;
+      var parts = String(selected || "").split(",");
+      root.SmartConfig.saveWeather({
+        enabled: wEnable.checked,
+        locationId: selected,
+        locationName: selectedName,
+        latitude: parts.length === 2 ? parts[0] : "",
+        longitude: parts.length === 2 ? parts[1] : ""
+      });
+      if (!wEnable.checked || !selected) {
+        weatherStatus.textContent = "设置已保存"; flash("设置已保存"); return;
+      }
+      weatherStatus.textContent = "正在获取天气…";
+      root.SmartEnv.refreshWeather().then(function (state) {
+        weatherStatus.textContent = state.message;
+        flash(state.message);
+        if (state.state === "ok" || state.state === "cached") renderBody();
+      });
+    });
+    wActions.appendChild(wSave);
+    weatherSec.appendChild(wActions);
+    bodyEl.appendChild(weatherSec);
   }
 
   /* ---------- Tab：今天 ---------- */

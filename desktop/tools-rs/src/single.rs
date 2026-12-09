@@ -28,6 +28,9 @@ const APP_JS: &[&str] = &[
     "config.js",
     "subjects.js",
     "slots.js",  // 时段定义唯一真源，必须在 rhythm.js 之前
+    "smart-config.js",
+    "volume.js",
+    "weather.js",
     "rhythm.js",
     "pinyin.js",
     "store.js",
@@ -46,6 +49,7 @@ const APP_JS: &[&str] = &[
     "update.js",
     "backup.js",
     "demo.js",
+    "smart.js",
 ];
 
 /// 样式：主样式写在 index.html 里，编辑面板和向导各有一份。

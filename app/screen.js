@@ -316,11 +316,17 @@
     /* 条件规则（如「每次数学课前」）本来就该在准备窗口出现，不让位。
        可能同时命中多条，整组交给便利贴逐条轮播，而不是只摆第一条。 */
     var rules = s.ruleTips;
-    if (rules && rules.length) return rules;
+    if (rules && rules.length) {
+      return s.weatherTip ? rules.concat([s.weatherTip]) : rules;
+    }
     /* 规则共创定稿条款：自动上便利贴（无需手动复制）。命中条件规则时不重复贴；
        同条件规则一样在准备窗口也显示，紧急通知仍由最上面接管。 */
     var digest = s.digestTips;
-    if (digest && digest.length) return digest;
+    if (digest && digest.length) {
+      return s.weatherTip ? digest.concat([s.weatherTip]) : digest;
+    }
+    /* 天气提醒来自真实预报和固定安全规则，排在教师规则之后，不覆盖人工内容。 */
+    if (s.weatherTip) return [s.weatherTip];
     if (s._next) return [];
     /* 休息日 / 放学以后的 note 是阶段问候语（第二行），不是规则共创提示语；
        它回主区大字下方显示（见 afterText），不占右侧便利贴。 */
@@ -791,6 +797,8 @@
     var mode = p.cdMode || "auto";
     var texts = S.texts ? S.texts() : {};
     var s = R.stateAt(day, minutes, { countdownMode: mode, texts: texts, prepLead: p.prepLead, cdPicks: cdPicks() });
+    if (root.ClassBeatWeather) s.weatherTip = root.ClassBeatWeather.tipFor(day, s);
+    if (root.SmartEnv) root.SmartEnv.render(s);
 
     /* 老师发的临时通知分两级：普通提示只占一条，紧急占整个主区 */
     var notice = activeNotice(ov);
@@ -809,7 +817,7 @@
     /* 倒计时用滚轮，数字自己动；sig 里不放秒数，否则每秒重播一次入场动画 */
     var sig = [s.kind, s.title, s.focus, isTicker ? "cd" : "", urgent ? 1 : 0,
                urgent ? notice.text : "", s.items.length, s.hints.length,
-               s.note, (s.ruleTips || []).join("~"), s.range].join("|");
+               s.note, (s.ruleTips || []).join("~"), s.weatherTip || "", s.range].join("|");
 
     /* 顶栏状态词 */
     var band = urgent ? "紧急通知" : bandText(s);

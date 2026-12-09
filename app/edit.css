@@ -418,3 +418,17 @@ textarea.ep-input{min-height:12vmin;line-height:1.55}
 .ep-slot:last-child{border-bottom:none;padding-bottom:.2vmin}
 .ep-slot-title{font-size:2.4vmin;font-weight:700;color:#FFD64F;margin-bottom:.8vmin}
 .tt-sum{font-size:2.1vmin;color:#A8957E;line-height:1.7;margin-top:1.2vmin}
+
+/* 智能环境设置：每栏内部纵向排布，避免一体机上标签和输入框挤成一行 */
+.ep-smart-grid{display:grid;grid-template-columns:1fr;gap:1.2vmin;margin-top:1.4vmin}
+.ep-smart-grid .ep-field{display:flex;flex-direction:column;align-items:stretch;gap:.55vmin;margin:0}
+.ep-field-label{font-size:2.1vmin;font-weight:700;color:#F1E3C6}
+.ep-field-note{font-size:1.7vmin;line-height:1.45;color:#9C8974}
+.ep-smart-city{display:grid;grid-template-columns:1fr auto;gap:1vmin;margin-top:1.4vmin}
+.ep-smart-city select{grid-column:1/-1}
+.ep-smart-city .ep-opt{white-space:nowrap}
+.ep-smart-adv{margin-top:1.2vmin;border-top:.18vmin solid rgba(241,227,198,.16);padding-top:1vmin}
+.ep-smart-adv summary{font-size:1.9vmin;color:#C1B09A;cursor:pointer;list-style:none}
+.ep-smart-adv summary::-webkit-details-marker{display:none}
+.ep-smart-adv summary:before{content:"＋ ";font-weight:700}
+.ep-smart-adv[open] summary:before{content:"－ "}
