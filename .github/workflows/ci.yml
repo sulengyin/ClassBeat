@@ -63,7 +63,7 @@ jobs:
       - name: 实时 AI 鲁棒性
         run: node tools/test_ai_robust.js
 
-      # 智能环境：音量阈值/持续/冷却、天气缓存与雨天提醒、凭据不进备份
+      # 智能环境：音量阈值/持续/冷却、免密钥天气缓存与雨天提醒、设置不进备份
       - name: 智能环境回归
         run: node tools/test_smart_env.js
 
