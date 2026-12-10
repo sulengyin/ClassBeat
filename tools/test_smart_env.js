@@ -127,9 +127,7 @@ async function main() {
   const indexSrc = fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8");
   check(indexSrc.includes('id="d-weather"') && indexSrc.includes('id="d-bigbreak"'), "演练条提供天气选择和大课间快捷预览");
   const weatherPieces = [
-    "wx-sunbeam.png", "wx-sun-icon.png", "wx-cloud-band.png",
-    "wx-clouds-icon.png", "wx-wind-clouds.png", "wx-mist-band.png",
-    "wx-raindrops.png", "wx-snowflakes.png", "wx-snow-flowers.png"
+    "weather-sun.svg", "weather-cloud.svg", "weather-rain.svg", "weather-snow.svg"
   ];
   for (const name of weatherPieces) {
     check(fs.existsSync(path.join(ROOT, `app/assets/${name}`)), `天气装饰素材存在：${name}`);

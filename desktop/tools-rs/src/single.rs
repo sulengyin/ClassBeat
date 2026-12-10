@@ -150,20 +150,14 @@ pub fn run(opt: &Options, repo: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// 单文件版没有 assets 目录可依赖，把天气装饰素材转成 data URI。
-/// 每种天气由多张透明 PNG 组合，必须全部内联，否则单文件版会缺装饰。
+/// 单文件版没有 assets 目录可依赖，把四张天气矢量图转成 data URI。
 fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
     let mut out = html.to_string();
     for name in [
-        "wx-sunbeam.png",
-        "wx-sun-icon.png",
-        "wx-cloud-band.png",
-        "wx-clouds-icon.png",
-        "wx-wind-clouds.png",
-        "wx-mist-band.png",
-        "wx-raindrops.png",
-        "wx-snowflakes.png",
-        "wx-snow-flowers.png",
+        "weather-sun.svg",
+        "weather-cloud.svg",
+        "weather-rain.svg",
+        "weather-snow.svg",
     ] {
         let path = app.join("assets").join(name);
         let bytes = std::fs::read(&path)
@@ -172,7 +166,7 @@ fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
         if !out.contains(&needle) {
             return Err(format!("index.html 里没有 {needle}：天气背景模板改过了"));
         }
-        out = out.replace(&needle, &format!("url(\"data:image/png;base64,{}\")", base64(&bytes)));
+        out = out.replace(&needle, &format!("url(\"data:image/svg+xml;base64,{}\")", base64(&bytes)));
     }
     Ok(out)
 }

@@ -1315,52 +1315,20 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 .warn p{font-size:2.6vmin;color:var(--ink-2);line-height:1.9}
 .warn code{font:400 2.2vmin/1 var(--mono);background:var(--cream);border:.24vmin solid var(--line);
            border-radius:.8vmin;padding:.7vmin 1.2vmin}
-/* ---------- 智能环境：天气背景与音量提醒 ---------- */
-/* 天气装饰只贴屏幕四边/四角，中间仍由原有 board 卡片与实时内容绘制。 */
-.weather-bg{
-  position:fixed;inset:0;z-index:0;pointer-events:none;
-  background-position:center;background-repeat:no-repeat;background-size:cover;
-  opacity:0;transition:opacity .55s var(--e-soft);
+/* ---------- 智能环境：天气图案与音量提醒 ---------- */
+/* 天气图案只放在顶栏作为一枚小贴纸；动态花朵照常显示，不再做整屏背景。 */
+.weather-bg{display:none!important}
+.weather-chip{
+  display:none;flex:none;width:36vmin;height:12vmin;
+  background-position:center;background-repeat:no-repeat;background-size:contain;
 }
-.weather-bg.show{opacity:1}
-/* 底部素材自带透明留白，图案未画在图片底边；
-   用 >100% 的纵向定位把留白推出屏幕外，让图案真正贴到屏幕最下边。
-   百分比按 16:9 大屏反算：云带 124% / 淡云 135% / 带雪花草 130%。 */
-/* 晴：右上光束 + 顶部太阳云 + 底部云带 */
-.weather-bg[data-weather="sun"]{
-  background-image:url("assets/wx-sunbeam.png"),url("assets/wx-sun-icon.png"),url("assets/wx-cloud-band.png");
-  background-position:right top,center top,center 124%;
-  background-size:auto 66%,58% auto,100% auto;
-  background-repeat:no-repeat;
-}
-/* 多云：右上散云 + 左上风云 + 底部淡云 */
-.weather-bg[data-weather="cloud"],
-.weather-bg[data-weather="fog"]{
-  background-image:url("assets/wx-clouds-icon.png"),url("assets/wx-wind-clouds.png"),url("assets/wx-mist-band.png");
-  background-position:right top,left top,center 135%;
-  background-size:auto 58%,auto 52%,100% auto;
-  background-repeat:no-repeat;
-}
-/* 雨：雨滴涟漪 + 底部云带 */
-.weather-bg[data-weather="rain"],
-.weather-bg[data-weather="storm"]{
-  background-image:url("assets/wx-raindrops.png"),url("assets/wx-cloud-band.png");
-  background-position:center,center 124%;
-  background-size:100% 100%,100% auto;
-  background-repeat:no-repeat;
-}
-/* 雪：飘雪 + 底部带雪花草 */
-.weather-bg[data-weather="snow"]{
-  background-image:url("assets/wx-snowflakes.png"),url("assets/wx-snow-flowers.png");
-  background-position:center,center 130%;
-  background-size:100% 100%,100% auto;
-  background-repeat:no-repeat;
-}
-body[data-weather] #flower-valley,
-body[data-weather] .aura,
-body[data-weather] .field{opacity:0!important}
-body[data-weather] .board{background:rgba(255,248,231,.88)}
-body[data-theme="dark"] .weather-bg{opacity:0!important}
+body[data-weather] .weather-chip{display:block}
+body[data-weather="sun"] .weather-chip{background-image:url("assets/weather-sun.svg")}
+body[data-weather="cloud"] .weather-chip,
+body[data-weather="fog"] .weather-chip{background-image:url("assets/weather-cloud.svg")}
+body[data-weather="rain"] .weather-chip,
+body[data-weather="storm"] .weather-chip{background-image:url("assets/weather-rain.svg")}
+body[data-weather="snow"] .weather-chip{background-image:url("assets/weather-snow.svg")}
 body[data-theme="dark"] #flower-valley{opacity:.88!important}
 body[data-theme="dark"] .aura{opacity:1!important}
 .weather-art{display:none!important}
@@ -1422,6 +1390,7 @@ body[data-theme="dark"] .aura{opacity:1!important}
   </div>
   <div class="cls" id="cls"></div>
   <div class="date" id="date"></div>
+  <div class="weather-chip" aria-hidden="true"></div>
   <div class="clock-wrap">
     <span class="clock" id="clock">--:--</span><span class="sec" id="sec"></span>
   </div>
