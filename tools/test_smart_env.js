@@ -127,7 +127,7 @@ async function main() {
   const indexSrc = fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8");
   check(indexSrc.includes('id="d-weather"') && indexSrc.includes('id="d-bigbreak"'), "演练条提供天气选择和大课间快捷预览");
   for (const name of ["sun", "cloud", "rain", "snow"]) {
-    check(fs.existsSync(path.join(ROOT, `app/assets/weather-${name}.jpg`)), `天气背景资源存在：${name}`);
+    check(fs.existsSync(path.join(ROOT, `app/assets/weather-${name}.svg`)), `天气矢量背景资源存在：${name}`);
   }
   check(indexSrc.includes('document.body.dataset.weather') || fs.readFileSync(path.join(ROOT, "app/smart.js"), "utf8").includes('document.body.dataset.weather'), "大屏按天气切换背景");
   console.log(`\n${pass} passed, ${fail} failed`);
