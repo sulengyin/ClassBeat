@@ -162,7 +162,6 @@ fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
         "wx-wind-clouds.png",
         "wx-mist-band.png",
         "wx-raindrops.png",
-        "wx-frost-corners.png",
         "wx-snowflakes.png",
         "wx-snow-flowers.png",
     ] {

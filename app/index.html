@@ -1349,11 +1349,11 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
   background-size:100% 100%,100% auto;
   background-repeat:no-repeat;
 }
-/* 雪：顶部两角冰霜 + 飘雪 + 底部带雪花草（已去掉顶部云条和下方两角） */
+/* 雪：飘雪 + 底部带雪花草 */
 .weather-bg[data-weather="snow"]{
-  background-image:url("assets/wx-frost-corners.png"),url("assets/wx-snowflakes.png"),url("assets/wx-snow-flowers.png");
-  background-position:center top,center,center 130%;
-  background-size:100% auto,100% 100%,100% auto;
+  background-image:url("assets/wx-snowflakes.png"),url("assets/wx-snow-flowers.png");
+  background-position:center,center 130%;
+  background-size:100% 100%,100% auto;
   background-repeat:no-repeat;
 }
 body[data-weather] #flower-valley,
