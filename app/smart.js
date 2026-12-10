@@ -16,6 +16,11 @@
 
   function ensureDom() {
     if (document.getElementById("weatherArt")) return;
+    var bg = el("div", "weather-bg");
+    bg.id = "weatherBg";
+    bg.setAttribute("aria-hidden", "true");
+    document.body.appendChild(bg);
+
     var art = el("div", "weather-art");
     art.id = "weatherArt";
     art.setAttribute("aria-hidden", "true");
@@ -67,57 +72,42 @@
     alertTimer = setTimeout(hideAlert, 8000);
   }
 
-  function volumeArt(kind) {
-    if (kind === "sun") {
-      return '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="22" fill="#FFD64F" stroke="#3A2A1E" stroke-width="4"/>'
-        + '<g stroke="#F2703A" stroke-width="5" stroke-linecap="round"><path d="M60 10v12M60 98v12M10 60h12M98 60h12M25 25l9 9M86 86l9 9M95 25l-9 9M34 86l-9 9"/></g></svg>';
-    }
-    if (kind === "rain" || kind === "storm") {
-      return '<svg viewBox="0 0 120 120"><path d="M28 62a20 20 0 0 1 4-39 25 25 0 0 1 47-4 21 21 0 0 1 13 43z" fill="#FFF8E7" stroke="#3A2A1E" stroke-width="4"/>'
-        + '<g stroke="#3FB6D8" stroke-width="5" stroke-linecap="round"><path d="M35 78l-6 13M60 78l-6 13M85 78l-6 13"/></g>'
-        + (kind === "storm" ? '<path d="M63 67l-12 18h11l-5 15 18-22H63l5-11z" fill="#FFD64F" stroke="#3A2A1E" stroke-width="3"/>' : '') + '</svg>';
-    }
-    if (kind === "snow") {
-      return '<svg viewBox="0 0 120 120"><path d="M28 58a20 20 0 0 1 4-39 25 25 0 0 1 47-4 21 21 0 0 1 13 43z" fill="#FFF8E7" stroke="#3A2A1E" stroke-width="4"/>'
-        + '<g stroke="#3FB6D8" stroke-width="4" stroke-linecap="round"><path d="M35 76v18M27 81h16M28 78l14 14M42 78L28 92M85 76v18M77 81h16M78 78l14 14M92 78L78 92"/></g></svg>';
-    }
-    if (kind === "fog") {
-      return '<svg viewBox="0 0 120 120"><path d="M28 52a20 20 0 0 1 4-39 25 25 0 0 1 47-4 21 21 0 0 1 13 43z" fill="#FFF8E7" stroke="#3A2A1E" stroke-width="4"/>'
-        + '<g stroke="#9B8672" stroke-width="5" stroke-linecap="round"><path d="M18 72h84M28 86h64M18 100h84"/></g></svg>';
-    }
-    return '<svg viewBox="0 0 120 120"><path d="M28 62a20 20 0 0 1 4-39 25 25 0 0 1 47-4 21 21 0 0 1 13 43z" fill="#FFF8E7" stroke="#3A2A1E" stroke-width="4"/>'
-      + '<path d="M42 76a18 18 0 0 1 4-35 22 22 0 0 1 41-3 18 18 0 0 1 10 38z" fill="#F8EFDF" stroke="#3A2A1E" stroke-width="4"/></svg>';
-  }
-
   function renderWeather(dateStr) {
-    var art = document.getElementById("weatherArt");
-    if (!art) return;
+    var bg = document.getElementById("weatherBg");
+    if (!bg) return;
     var cfg = root.SmartConfig.weather();
-    var visual = cfg.enabled ? root.ClassBeatWeather.visualForDate(dateStr) : null;
+    var visual = root.ClassBeatWeather.visualForDate(dateStr);
+    if (!cfg.enabled && !root.ClassBeatWeather.isPreviewing()) visual = null;
     if (!visual) {
-      art.classList.remove("show");
+      bg.classList.remove("show");
+      delete document.body.dataset.weather;
       artSig = "";
       return;
     }
     var sig = visual.kind + "|" + visual.text;
     if (sig !== artSig) {
       artSig = sig;
-      art.dataset.weather = visual.kind;
-      art.innerHTML = volumeArt(visual.kind);
-      var label = el("span", "weather-art-label", visual.text + (visual.tempMax ? "　" + visual.tempMin + "~" + visual.tempMax + "℃" : ""));
-      art.appendChild(label);
+      bg.dataset.weather = visual.kind;
+      document.body.dataset.weather = visual.kind;
+      bg.classList.remove("show");
+      requestAnimationFrame(function () { bg.classList.add("show"); });
+    } else {
+      bg.classList.add("show");
     }
-    art.classList.add("show");
+  }
+
+  function currentDate() {
+    return root.Clock && root.Clock.dayKey ? root.Clock.dayKey() : root.ClassBeatWeather.todayKey();
   }
 
   function refreshWeather() {
     var cfg = root.SmartConfig.weather();
-    if (!cfg.enabled) {
-      renderWeather(root.ClassBeatWeather.todayKey());
+    if (!cfg.enabled || root.ClassBeatWeather.isPreviewing()) {
+      renderWeather(currentDate());
       return Promise.resolve(root.ClassBeatWeather.state());
     }
     return root.ClassBeatWeather.refresh(cfg).then(function (state) {
-      renderWeather(root.ClassBeatWeather.todayKey());
+      renderWeather(currentDate());
       return state;
     });
   }

@@ -67,6 +67,16 @@ async function main() {
   check(W.tipFor({ date: "2026-12-09" }, bigBreak) === "操场可能湿滑，注意倾听广播，慢行不追跑", "降雨当天大课间提醒防滑");
   check(W.tipFor({ date: "2026-12-09" }, { kind: "class", title: "第1节" }) === "", "普通课堂不插入天气提醒");
 
+  const beforePreview = store.size;
+  const today = W.todayKey();
+  check(W.setPreview("rain") && W.isPreviewing(), "演练可开启内存天气预览");
+  check(W.visualForDate(today).kind === "rain", "演练雨天背景取值正确");
+  check(W.tipFor({ date: today }, bigBreak) === "操场可能湿滑，注意倾听广播，慢行不追跑", "演练中可直接看到大课间天气提醒");
+  check(W.tipFor({ date: today }, { kind: "closed" }) === "明天有雨，放学记得带伞", "演练中可直接看到放学天气提醒");
+  check(store.size === beforePreview, "天气演练不写入真实缓存");
+  W.clearPreview();
+  check(!W.isPreviewing() && W.visualForDate(today) === null, "关闭演练后恢复真实天气来源");
+
   cache([{ fxDate: "2026-12-09", textDay: "晴", iconDay: "100" }], 49 * 3600000);
   check(W.visualForDate("2026-12-09") === null, "超过48小时缓存不再冒充实时天气");
 
@@ -114,6 +124,12 @@ async function main() {
 
   const storeSrc = fs.readFileSync(path.join(ROOT, "app/store.js"), "utf8");
   check(!/SmartConfig|classbeat\.smart\.weather/.test(storeSrc), "班级备份不包含智能环境设置");
+  const indexSrc = fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8");
+  check(indexSrc.includes('id="d-weather"') && indexSrc.includes('id="d-bigbreak"'), "演练条提供天气选择和大课间快捷预览");
+  for (const name of ["sun", "cloud", "rain", "snow"]) {
+    check(fs.existsSync(path.join(ROOT, `app/assets/weather-${name}.jpg`)), `天气背景资源存在：${name}`);
+  }
+  check(indexSrc.includes('document.body.dataset.weather') || fs.readFileSync(path.join(ROOT, "app/smart.js"), "utf8").includes('document.body.dataset.weather'), "大屏按天气切换背景");
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail ? 1 : 0;
 }

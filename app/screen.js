@@ -797,7 +797,10 @@
     var mode = p.cdMode || "auto";
     var texts = S.texts ? S.texts() : {};
     var s = R.stateAt(day, minutes, { countdownMode: mode, texts: texts, prepLead: p.prepLead, cdPicks: cdPicks() });
-    if (root.ClassBeatWeather) s.weatherTip = root.ClassBeatWeather.tipFor(day, s);
+    if (root.ClassBeatWeather && root.SmartConfig &&
+        (root.SmartConfig.weather().enabled || root.ClassBeatWeather.isPreviewing())) {
+      s.weatherTip = root.ClassBeatWeather.tipFor(day, s);
+    }
     if (root.SmartEnv) root.SmartEnv.render(s);
 
     /* 老师发的临时通知分两级：普通提示只占一条，紧急占整个主区 */
@@ -825,7 +828,16 @@
     el.band.style.letterSpacing = urgent ? ".3em" : ".2em";
 
     /* 时段提示语贴右侧独立便利贴，和主视觉并排；不再垫在数字下方或上方。 */
-    renderSticky(stickyTip(s, urgent));
+    var stickyLines = stickyTip(s, urgent);
+    var previewWeather = !!(root.ClassBeatWeather && root.ClassBeatWeather.isPreviewing() && s.weatherTip);
+    if (previewWeather) {
+      stickyLines = [s.weatherTip].concat(stickyLines.filter(function (line) { return line !== s.weatherTip; }));
+    }
+    if (el.stageStickyHead) {
+      var onlyWeather = !!s.weatherTip && stickyLines.length === 1 && stickyLines[0] === s.weatherTip;
+      setText(el.stageStickyHead, onlyWeather ? "天气提醒" : (previewWeather ? "课堂提醒" : "规则共创"));
+    }
+    renderSticky(stickyLines);
 
     /* 主视觉 */
     var main, sub, after, size, task = "", promoted = null;
@@ -1220,6 +1232,7 @@
       cls: $("cls"), date: $("date"), clock: $("clock"), sec: $("sec"),
       main: $("main"), band: $("band"), bandText: $("bandText"),
       stageSticky: $("stageSticky"), stageStickyText: $("stageStickyText"),
+      stageStickyHead: $("stageStickyHead"),
       spine: $("spine"), mark: null,
       heroMain: $("heroMain"), heroSub: $("heroSub"), heroTask: $("heroTask"),
       after: $("after"), chips: $("chips"), duty: $("duty"),

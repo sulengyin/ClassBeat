@@ -14,6 +14,7 @@
   var GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
   var FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
   var cache = null;
+  var preview = null;
   var lastState = { state: "off", message: "未开启" };
 
   function todayKey() {
@@ -120,6 +121,12 @@
   }
 
   function forDate(dateStr) {
+    if (preview && Array.isArray(preview.daily)) {
+      for (var p = 0; p < preview.daily.length; p++) {
+        if (preview.daily[p] && preview.daily[p].fxDate === dateStr) return preview.daily[p];
+      }
+      return null;
+    }
     var c = readCache();
     if (!c || !Array.isArray(c.daily) || !c.fetchedAt) return null;
     if (Date.now() - Number(c.fetchedAt) > STALE_AFTER) return null;
@@ -260,6 +267,23 @@
     });
   }
 
+  /* 演练专用：只改内存中的三天天气，不写 localStorage，也不伪装成真实预报。 */
+  function setPreview(kind) {
+    var k = String(kind || "");
+    if (["sun", "cloud", "rain", "snow"].indexOf(k) < 0) {
+      preview = null;
+      return false;
+    }
+    var base = root.Clock && root.Clock.dayKey ? root.Clock.dayKey() : todayKey();
+    var code = k === "sun" ? 0 : k === "cloud" ? 2 : k === "rain" ? 61 : 71;
+    preview = {
+      daily: [0, 1, 2].map(function (n) {
+        return { fxDate: addDays(base, n), weatherCode: code, textDay: textOfCode(code) };
+      })
+    };
+    return true;
+  }
+
   return {
     todayKey: todayKey,
     addDays: addDays,
@@ -272,6 +296,9 @@
     refresh: refresh,
     searchCity: searchCity,
     state: state,
+    setPreview: setPreview,
+    clearPreview: function () { preview = null; },
+    isPreviewing: function () { return !!preview; },
     clearCache: function () { cache = null; try { if (root.localStorage) root.localStorage.removeItem(CACHE_KEY); } catch (e) {} }
   };
 });

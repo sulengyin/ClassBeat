@@ -83,6 +83,7 @@ pub fn run(opt: &Options, repo: &Path) -> Result<(), String> {
 
     let mut html = std::fs::read_to_string(app.join("index.html"))
         .map_err(|e| format!("读不了 app/index.html：{e}"))?;
+    html = inline_weather_assets(&html, &app)?;
 
     for name in APP_CSS {
         let css = std::fs::read_to_string(app.join(name))
@@ -149,6 +150,60 @@ pub fn run(opt: &Options, repo: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// 单文件版没有 assets 目录可依赖，把四张天气背景直接转成 data URI。
+fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
+    let mut out = html.to_string();
+    for name in [
+        "weather-sun.jpg",
+        "weather-cloud.jpg",
+        "weather-rain.jpg",
+        "weather-snow.jpg",
+    ] {
+        let path = app.join("assets").join(name);
+        let bytes = std::fs::read(&path)
+            .map_err(|e| format!("读不了 app/assets/{name}：{e}"))?;
+        let needle = format!("url(\"assets/{name}\")");
+        if !out.contains(&needle) {
+            return Err(format!("index.html 里没有 {needle}：天气背景模板改过了"));
+        }
+        out = out.replace(&needle, &format!("url(\"data:image/jpeg;base64,{}\")", base64(&bytes)));
+    }
+    Ok(out)
+}
+
+/// 最小 Base64 编码器：只为内联 JPEG，不额外引入依赖。
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut i = 0;
+    while i + 3 <= bytes.len() {
+        let n = ((bytes[i] as u32) << 16) | ((bytes[i + 1] as u32) << 8) | bytes[i + 2] as u32;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        out.push(TABLE[(n & 63) as usize] as char);
+        i += 3;
+    }
+    match bytes.len() - i {
+        1 => {
+            let n = (bytes[i] as u32) << 16;
+            out.push(TABLE[((n >> 18) & 63) as usize] as char);
+            out.push(TABLE[((n >> 12) & 63) as usize] as char);
+            out.push('=');
+            out.push('=');
+        }
+        2 => {
+            let n = ((bytes[i] as u32) << 16) | ((bytes[i + 1] as u32) << 8);
+            out.push(TABLE[((n >> 18) & 63) as usize] as char);
+            out.push(TABLE[((n >> 12) & 63) as usize] as char);
+            out.push(TABLE[((n >> 6) & 63) as usize] as char);
+            out.push('=');
+        }
+        _ => {}
+    }
+    out
+}
+
 /// `var XXX = "…"` 里的值。
 fn grab(src: &str, prefix: &str) -> Option<String> {
     let start = src.find(prefix)? + prefix.len();
@@ -192,6 +247,14 @@ fn git_short(repo: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_matches_known_vectors() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+    }
 
     #[test]
     fn grabs_between_quotes() {

@@ -1300,6 +1300,11 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 
 .d-jumps{display:flex;gap:.6vmin;flex:none}
 .d-jump{font-size:1.8vmin;padding:.8vmin 1.1vmin;background:rgba(251,243,223,.07);color:rgba(251,243,223,.8)}
+.d-weather{display:flex;align-items:center;gap:.5vmin;flex:none;color:rgba(251,243,223,.72);font-size:1.6vmin}
+.d-weather select{
+  font:700 1.6vmin/1.2 inherit;color:#FFF8E7;background:#3A2A1E;
+  border:.18vmin solid rgba(255,248,231,.45);border-radius:.7vmin;padding:.55vmin .7vmin;
+}
 .d-close{background:transparent;border-color:transparent;font-size:2.4vmin;padding:.4vmin 1vmin;color:rgba(251,243,223,.6)}
 
 /* ---------- 数据缺失 ---------- */
@@ -1310,24 +1315,28 @@ body[data-demo="1"] .corner{bottom:calc(var(--demo-h) + 1.2vmin)}
 .warn p{font-size:2.6vmin;color:var(--ink-2);line-height:1.9}
 .warn code{font:400 2.2vmin/1 var(--mono);background:var(--cream);border:.24vmin solid var(--line);
            border-radius:.8vmin;padding:.7vmin 1.2vmin}
-/* ---------- 智能环境：天气图案与音量提醒 ---------- */
-.weather-art{
-  position:fixed;left:1.2vmin;top:17vmin;width:13vmin;z-index:1;
-  pointer-events:none;opacity:0;transform:translateY(1vmin) rotate(-3deg);
-  transition:opacity .6s var(--e-soft),transform .6s var(--e-spring);
-  color:var(--ink);filter:drop-shadow(.35vmin .45vmin 0 rgba(58,42,30,.12));
+/* ---------- 智能环境：天气背景与音量提醒 ---------- */
+/* 天气参考图作为整屏背景；文字、课程、值日和便利贴仍在原层级上。 */
+.weather-bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-position:center;background-repeat:no-repeat;background-size:cover;
+  opacity:0;transition:opacity .55s var(--e-soft);
 }
-.weather-art.show{opacity:.78;transform:translateY(0) rotate(-3deg)}
-.weather-art svg{display:block;width:100%;height:auto}
-.weather-art-label{
-  display:block;margin-top:.3vmin;text-align:center;font:700 1.25vmin/1.3 inherit;
-  color:var(--ink-2);white-space:nowrap;
-}
-body[data-theme="dark"] .weather-art{opacity:0;filter:none}
-body[data-theme="dark"] .weather-art.show{opacity:.72}
-.weather-art[data-weather="rain"] svg path[stroke="#3FB6D8"],
-.weather-art[data-weather="snow"] svg path[stroke="#3FB6D8"]{animation:weather-drop 1.8s ease-in-out infinite}
-@keyframes weather-drop{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+.weather-bg.show{opacity:1}
+.weather-bg[data-weather="sun"]{background-image:url("assets/weather-sun.jpg")}
+.weather-bg[data-weather="cloud"]{background-image:url("assets/weather-cloud.jpg")}
+.weather-bg[data-weather="rain"],
+.weather-bg[data-weather="storm"]{background-image:url("assets/weather-rain.jpg")}
+.weather-bg[data-weather="snow"]{background-image:url("assets/weather-snow.jpg")}
+.weather-bg[data-weather="fog"]{background-image:url("assets/weather-cloud.jpg")}
+body[data-weather] #flower-valley,
+body[data-weather] .aura,
+body[data-weather] .field{opacity:0!important}
+body[data-weather] .board{background:rgba(255,248,231,.76)}
+body[data-theme="dark"] .weather-bg{opacity:0!important}
+body[data-theme="dark"] #flower-valley{opacity:.88!important}
+body[data-theme="dark"] .aura{opacity:1!important}
+.weather-art{display:none!important}
 
 .volume-alert{
   position:fixed;top:3.2vmin;left:50%;transform:translateX(-50%);z-index:10001;
@@ -1422,7 +1431,7 @@ body[data-theme="dark"] .weather-art.show{opacity:.72}
 <!-- 时段提示语：独立便利贴，贴在右侧留白处。内容由 screen.js 从时段卡 note 同步 -->
 <div class="stage-sticky" id="stageSticky">
   <span class="sticky-tape" aria-hidden="true"></span>
-  <div class="sticky-head"><b>规则共创</b></div>
+  <div class="sticky-head"><b id="stageStickyHead">规则共创</b></div>
   <div class="sticky-text" id="stageStickyText"></div>
 </div>
 
@@ -1608,11 +1617,20 @@ body[data-theme="dark"] .weather-art.show{opacity:.72}
   </div>
   <div class="d-jumps">
     <button class="d-btn d-jump" data-t="07:20">晨间</button>
-    <button class="d-btn d-jump" data-t="10:16">课间</button>
+    <button class="d-btn d-jump" id="d-bigbreak">大课间</button>
     <button class="d-btn d-jump" data-t="10:23">倒计时</button>
     <button class="d-btn d-jump" data-t="11:42">午餐</button>
     <button class="d-btn d-jump" data-t="17:22">放学</button>
   </div>
+  <label class="d-weather">天气
+    <select id="d-weather" aria-label="预览天气">
+      <option value="">实际</option>
+      <option value="sun">晴</option>
+      <option value="cloud">多云</option>
+      <option value="rain">雨</option>
+      <option value="snow">雪</option>
+    </select>
+  </label>
   <button class="d-btn" id="d-speed">×120</button>
   <button class="d-btn d-close" id="d-close" aria-label="关闭演练">×</button>
 </div>

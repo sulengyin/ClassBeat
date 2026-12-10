@@ -119,6 +119,7 @@
     setPlaying(false);
     document.body.dataset.demo = "0";
     root.__rhythmTime = null;
+    if (root.ClassBeatWeather) root.ClassBeatWeather.clearPreview();
     if (root.Screen) root.Screen.render();
   }
 
@@ -128,10 +129,19 @@
   function boot() {
     el = {
       bar: $("demo"), play: $("d-play"), now: $("d-now"), ribbon: $("d-ribbon"),
-      range: $("d-range"), speed: $("d-speed"), close: $("d-close")
+      range: $("d-range"), speed: $("d-speed"), close: $("d-close"), weather: $("d-weather"),
+      bigbreak: $("d-bigbreak")
     };
     if (!el.bar) return;
     ready = true;
+
+    if (el.bigbreak && RT) {
+      var day = RT.day(dayKey());
+      var bb = day && (day.timeline || []).filter(function (b) {
+        return b.type === "ritual" && /大课间/.test(b.name || "");
+      })[0];
+      if (bb) el.bigbreak.dataset.t = bb.start;
+    }
 
     el.range.min = String(T0);
     el.range.max = String(T1);
@@ -150,6 +160,15 @@
       el.speed.textContent = "×" + speed();
       wake();
     });
+
+    if (el.weather) {
+      el.weather.addEventListener("change", function () {
+        if (!root.ClassBeatWeather) return;
+        root.ClassBeatWeather.setPreview(el.weather.value);
+        draw();
+        wake();
+      });
+    }
 
     el.close.addEventListener("click", close);
 

@@ -2,6 +2,11 @@
 # 这些东西只留在本机，绝不入库。公开仓库里用 sample/ 的化名数据。
 data/
 assets/
+!app/assets/
+!app/assets/weather-sun.jpg
+!app/assets/weather-cloud.jpg
+!app/assets/weather-rain.jpg
+!app/assets/weather-snow.jpg
 
 # 构建产物
 app/data.js
