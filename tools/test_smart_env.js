@@ -130,7 +130,7 @@ async function main() {
     "wx-sunbeam.png", "wx-sun-icon.png", "wx-cloud-band.png",
     "wx-clouds-icon.png", "wx-wind-clouds.png", "wx-mist-band.png",
     "wx-raindrops.png", "wx-frost-corners.png", "wx-snowflakes.png",
-    "wx-snow-flowers.png", "wx-icicle-band.png"
+    "wx-snow-flowers.png"
   ];
   for (const name of weatherPieces) {
     check(fs.existsSync(path.join(ROOT, `app/assets/${name}`)), `天气装饰素材存在：${name}`);

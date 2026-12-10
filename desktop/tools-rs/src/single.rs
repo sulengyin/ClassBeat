@@ -165,7 +165,6 @@ fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
         "wx-frost-corners.png",
         "wx-snowflakes.png",
         "wx-snow-flowers.png",
-        "wx-icicle-band.png",
     ] {
         let path = app.join("assets").join(name);
         let bytes = std::fs::read(&path)
