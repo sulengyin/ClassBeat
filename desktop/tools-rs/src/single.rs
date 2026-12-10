@@ -150,14 +150,22 @@ pub fn run(opt: &Options, repo: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// 单文件版没有 assets 目录可依赖，把四张天气矢量背景直接转成 data URI。
+/// 单文件版没有 assets 目录可依赖，把天气装饰素材转成 data URI。
+/// 每种天气由多张透明 PNG 组合，必须全部内联，否则单文件版会缺装饰。
 fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
     let mut out = html.to_string();
     for name in [
-        "weather-sun.svg",
-        "weather-cloud.svg",
-        "weather-rain.svg",
-        "weather-snow.svg",
+        "wx-sunbeam.png",
+        "wx-sun-icon.png",
+        "wx-cloud-band.png",
+        "wx-clouds-icon.png",
+        "wx-wind-clouds.png",
+        "wx-mist-band.png",
+        "wx-raindrops.png",
+        "wx-frost-corners.png",
+        "wx-snowflakes.png",
+        "wx-snow-flowers.png",
+        "wx-icicle-band.png",
     ] {
         let path = app.join("assets").join(name);
         let bytes = std::fs::read(&path)
@@ -166,12 +174,12 @@ fn inline_weather_assets(html: &str, app: &Path) -> Result<String, String> {
         if !out.contains(&needle) {
             return Err(format!("index.html 里没有 {needle}：天气背景模板改过了"));
         }
-        out = out.replace(&needle, &format!("url(\"data:image/svg+xml;base64,{}\")", base64(&bytes)));
+        out = out.replace(&needle, &format!("url(\"data:image/png;base64,{}\")", base64(&bytes)));
     }
     Ok(out)
 }
 
-/// 最小 Base64 编码器：只为内联天气 SVG，不额外引入依赖。
+/// 最小 Base64 编码器：只为内联天气素材，不额外引入依赖。
 fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
