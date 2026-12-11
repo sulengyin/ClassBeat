@@ -302,7 +302,8 @@ async fn handle_get(
     if path == "/api/class-rules" {
         if let Some(r) = deny_if_no_token(st, token.as_deref()) { return r; }
         let file = st.paths.config_file.with_file_name("class-rules-view.json");
-        let empty = json!({"ok": true, "rulesDigest": [], "tipRules": [], "updatedAt": 0});
+        let empty = json!({"ok": true, "rulesDigest": [], "tipRules": [],
+            "opinions": [], "updatedAt": 0});
         let raw = match std::fs::read_to_string(&file) {
             Ok(s) => s,
             Err(_) => return resp::json(&empty, 200),
@@ -315,6 +316,8 @@ async fn handle_get(
             "ok": true,
             "rulesDigest": v.get("rulesDigest").cloned().unwrap_or(json!([])),
             "tipRules": v.get("tipRules").cloned().unwrap_or(json!([])),
+            /* 已纳入的「听听大家怎么说」：手机端只读渲染，不提供编辑 */
+            "opinions": clean_rule_opinions(v.get("opinions")),
             "updatedAt": v.get("updatedAt").cloned().unwrap_or(json!(0))
         }), 200);
     }
@@ -457,12 +460,16 @@ async fn handle_post(
         };
         let digest = payload.get("rulesDigest").cloned().unwrap_or(json!([]));
         let tips = payload.get("tipRules").cloned().unwrap_or(json!([]));
-        if !digest.is_array() || !tips.is_array() {
-            return resp::err("rulesDigest / tipRules 必须是数组", 400);
+        let opinions = payload.get("opinions").cloned().unwrap_or(json!([]));
+        if !digest.is_array() || !tips.is_array() || !opinions.is_array() {
+            return resp::err("rulesDigest / tipRules / opinions 必须是数组", 400);
         }
         let out = json!({
             "rulesDigest": digest,
             "tipRules": tips,
+            /* 学生原话进手机前统一清洗：去空行、限条数与单条长度，
+               防止有人绕过大屏直接 POST 一份超大内容把文件撑爆 */
+            "opinions": clean_rule_opinions(Some(&opinions)),
             "updatedAt": util::ms_now()
         });
         let file = st.paths.config_file.with_file_name("class-rules-view.json");
@@ -891,4 +898,69 @@ fn spawn_restart() {
             .spawn();
         std::process::exit(0);
     });
+}
+
+/// 「听听大家怎么说」的条目清洗：统一成 `{text, category?}`，丢掉空行，
+/// 单条最多 500 字、最多 200 条。返回的永远是数组，手机端不用再做判空。
+fn clean_rule_opinions(v: Option<&Value>) -> Value {
+    const MAX_ITEMS: usize = 200;
+    const MAX_CHARS: usize = 500;
+    let mut out: Vec<Value> = Vec::new();
+    let items = match v.and_then(|x| x.as_array()) {
+        Some(a) => a,
+        None => return json!([]),
+    };
+    for it in items {
+        let (raw_text, raw_cat) = match it {
+            Value::String(t) => (t.as_str(), ""),
+            Value::Object(o) => (
+                o.get("text").and_then(|t| t.as_str()).unwrap_or(""),
+                o.get("category").and_then(|c| c.as_str()).unwrap_or(""),
+            ),
+            _ => continue,
+        };
+        let text = collapse_spaces(raw_text);
+        if text.is_empty() {
+            continue;
+        }
+        let cat = collapse_spaces(raw_cat);
+        let mut item = Map::new();
+        item.insert("text".into(), json!(clip_chars(&text, MAX_CHARS)));
+        if !cat.is_empty() {
+            item.insert("category".into(), json!(clip_chars(&cat, 20)));
+        }
+        out.push(Value::Object(item));
+        if out.len() >= MAX_ITEMS {
+            break;
+        }
+    }
+    json!(out)
+}
+
+/// 连续空白（含换行）压成一个空格：手机上一段话不该按原样折成乱行
+fn collapse_spaces(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut last_space = false;
+    for ch in s.chars() {
+        if ch.is_whitespace() {
+            if !last_space && !out.is_empty() {
+                out.push(' ');
+            }
+            last_space = true;
+        } else {
+            out.push(ch);
+            last_space = false;
+        }
+    }
+    out.trim().to_string()
+}
+
+/// 按字符（不是字节）截断，中文不会被切半个；超长补省略号
+fn clip_chars(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max).collect();
+    out.push('…');
+    out
 }

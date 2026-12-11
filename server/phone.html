@@ -82,6 +82,13 @@
 
   /* 改教室设置 */
   .cfgHint{font-size:12.5px;color:var(--ink3);line-height:1.6;margin:4px 0 10px}
+  /* 已纳入的学生意见：手机上一眼读完一条，不用横向扫行 */
+  .rules-op{display:flex;gap:7px;align-items:baseline;padding:7px 0;
+    border-bottom:1px dashed var(--line-soft);font-size:15px;line-height:1.65;color:var(--ink)}
+  .rules-op:last-child{border-bottom:0}
+  .rules-op-no{flex:none;min-width:17px;font-family:var(--mono);font-size:11.5px;
+    color:var(--ink3);letter-spacing:.02em}
+  .rules-op-x{flex:1;min-width:0;word-break:break-word}
   .cfgbtn{width:100%;padding:13px;border:2px solid var(--line);
     border-radius:12px;background:var(--card);color:var(--ink);
     font-family:inherit;font-weight:700;font-size:14.5px;
@@ -272,11 +279,14 @@
 
 <div class="card" id="rulesCard">
   <div class="label">班级约定</div>
-  <div class="cfgHint">看大屏「规则共创实验室」的定稿条款与已生效时段提示。</div>
+  <div class="cfgHint">看大屏「规则共创实验室」的定稿条款、已纳入的意见与已生效时段提示。</div>
   <button class="cfgbtn" id="rulesLoad">查看班级约定</button>
   <div id="rulesView" hidden>
     <div class="label">我们的约定</div>
     <div id="rulesDigest" class="cfgHint"></div>
+    <div class="label">听听大家怎么说</div>
+    <div class="cfgHint" id="rulesOpinionsHint">同学原话，按大屏录入的顺序。</div>
+    <div id="rulesOpinions"></div>
     <div class="label">按时段提示</div>
     <div id="rulesTips" class="cfgHint"></div>
   </div>
@@ -335,6 +345,8 @@
     rulesLoad: document.getElementById("rulesLoad"),
     rulesView: document.getElementById("rulesView"),
     rulesDigest: document.getElementById("rulesDigest"),
+    rulesOpinions: document.getElementById("rulesOpinions"),
+    rulesOpinionsHint: document.getElementById("rulesOpinionsHint"),
     rulesTips: document.getElementById("rulesTips")
   };
 
@@ -846,20 +858,59 @@
     });
   }
 
-  el.rulesLoad.addEventListener("click", function () {
-    el.rulesLoad.disabled = true;
+  /* 意见同样只读：编号 + 原话。分类是老师端的分析标签，学生看原话就够。 */
+  function renderOpinions(node, items) {
+    node.textContent = "";
+    /* 有意见才留「同学原话，按录入顺序」这句；空态自己会说话 */
+    if (el.rulesOpinionsHint) el.rulesOpinionsHint.hidden = !(items && items.length);
+    if (!items || !items.length) {
+      var empty = document.createElement("div");
+      empty.className = "cfgHint";
+      empty.textContent = "还没有纳入的意见";
+      node.appendChild(empty);
+      return;
+    }
+    items.forEach(function (x, i) {
+      var text = typeof x === "string" ? x : (x && x.text ? x.text : "");
+      if (!text) return;
+      var row = document.createElement("div");
+      row.className = "rules-op";
+      var no = document.createElement("span");
+      no.className = "rules-op-no";
+      no.textContent = (i + 1) + ".";
+      var body = document.createElement("span");
+      body.className = "rules-op-x";
+      body.textContent = text;
+      row.appendChild(no);
+      row.appendChild(body);
+      node.appendChild(row);
+    });
+  }
+
+  /* silent：进页面时先静默取一次，扫码就能看到已纳入的意见；
+     失败不打扰（老师可能只是还没连上），点按钮时再给出明确提示。 */
+  function loadRules(silent) {
+    if (!silent) el.rulesLoad.disabled = true;
     fetch(API + "/api/class-rules", { cache: "no-store", headers: auth() })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d || !d.ok) { toast("读不到班级约定", true); return; }
+        if (!d || !d.ok) {
+          if (!silent) toast("读不到班级约定", true);
+          return;
+        }
         renderRulesBlock(el.rulesDigest, d.rulesDigest, "还没有定稿的约定");
+        renderOpinions(el.rulesOpinions, d.opinions);
         renderRulesBlock(el.rulesTips, d.tipRules, "还没有生效的时段提示");
         el.rulesView.hidden = false;
-        toast("已读到班级约定");
+        if (!silent) toast("已读到班级约定");
       })
-      .catch(function () { toast("没连上教室，检查手机是否连了学校 WiFi", true); })
+      .catch(function () {
+        if (!silent) toast("没连上教室，检查手机是否连了学校 WiFi", true);
+      })
       .then(function () { el.rulesLoad.disabled = false; });
-  });
+  }
+
+  el.rulesLoad.addEventListener("click", function () { loadRules(false); });
 
   el.cfgLoad.addEventListener("click", function () {
     el.cfgLoad.disabled = true;
@@ -999,6 +1050,7 @@
   }
 
   load();
+  loadRules(true);
   setInterval(load, 15000);
 })();
 </script>

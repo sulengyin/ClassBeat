@@ -137,6 +137,8 @@
         b._saveTimer = setTimeout(function () { b.textContent = "保存"; }, 1600);
       });
     }
+    /* 改了意见原文（列表里的输入框）再保存，手机端要跟着变 */
+    if (typeof publishClassRules === "function") publishClassRules();
     return d;
   }
   /* 打字过程中防抖自动存一份：真机上老师可能被叫走或直接关窗，
@@ -201,16 +203,47 @@
     });
   }
 
-  /* 把定稿条款与已生效条件推到本地服务，手机端只读查看。
-     权威数据仍是大屏 localStorage 的 texts；这里只发布一份视图副本。
-     单文件版（file://）没有服务端，直接跳过。 */
+  /* 只读视图的请求体：定稿条款 + 已生效条件 + 已纳入的「听听大家怎么说」。
+     意见只取真正进过列表的条目（「贴上这条」或保存过的那份），
+     输入框里还没提交的字不上去——手机看到的必须是老师确认过的内容。
+     空白行丢掉，单条限 500 字、最多 200 条，和手机页的阅读量匹配。 */
+  function buildClassRulesView(texts, opinions, categories) {
+    texts = texts || {};
+    var digest = Array.isArray(texts.rulesDigest) ? texts.rulesDigest : [];
+    var tips = Array.isArray(texts.tipRules) ? texts.tipRules : [];
+    var ops = [];
+    var list = Array.isArray(opinions) ? opinions : [];
+    /* 按字符（不是 UTF-16 码元）截断：中文和 emoji 都不会被切成半个 */
+    function clip(str, max) {
+      var chars = Array.from(str);
+      return chars.length > max ? chars.slice(0, max).join("") + "…" : str;
+    }
+    for (var i = 0; i < list.length && ops.length < 200; i++) {
+      var op = list[i];
+      var raw = op && op.text != null ? op.text : op;
+      var text = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      text = clip(text, 500);
+      var cat = String((categories && categories[i]) || "").replace(/\s+/g, " ").trim();
+      cat = clip(cat, 20);
+      ops.push(cat ? { text: text, category: cat } : { text: text });
+    }
+    return { rulesDigest: digest, tipRules: tips, opinions: ops };
+  }
+
+  /* 把定稿条款、已生效条件与已纳入意见推到本地服务，手机端只读查看。
+     权威数据仍是大屏 localStorage；这里只发布一份视图副本。
+     单文件版（file://）没有服务端，直接跳过。
+     内容没变就不重复 POST：保存、翻页、恢复历史都会走到这里。 */
   function publishClassRules() {
     if (!root.fetch || !root.location || !/^https?:$/.test(root.location.protocol)) return;
     var texts = (root.Store && root.Store.texts && root.Store.texts()) || {};
-    var body = {
-      rulesDigest: Array.isArray(texts.rulesDigest) ? texts.rulesDigest : [],
-      tipRules: Array.isArray(texts.tipRules) ? texts.tipRules : []
-    };
+    var body = buildClassRulesView(texts, state.opinions, state.categories);
+    var sig = JSON.stringify(body);
+    if (sig === publishClassRules._sig) return;
+    /* 先记签名再发：同一份内容连点几次保存只发一次；
+       发失败就把签名清掉，下次保存自动重试 */
+    publishClassRules._sig = sig;
     try {
       var tok = root.Remote && root.Remote.token;
       var headers = { "Content-Type": "application/json" };
@@ -218,10 +251,13 @@
       root.fetch("/api/class-rules", {
         method: "POST",
         headers: headers,
-        body: JSON.stringify(body)
-      }).catch(function () { });
-    } catch (e) { }
+        body: sig
+      }).catch(function () {
+        if (publishClassRules._sig === sig) publishClassRules._sig = "";
+      });
+    } catch (e) { publishClassRules._sig = ""; }
   }
+  publishClassRules._sig = "";
 
   /* ---------- AI 配置（委托 ai.js，与 rhythm.* 隔离） ---------- */
   function loadAiConfig() {
@@ -310,6 +346,8 @@
         state.opinions.splice(i, 1);
         state.categories.splice(i, 1);
         renderOpinions();
+        publishClassRules();
+        scheduleAutoSave();
       });
       item.appendChild(del);
       list.appendChild(item);
@@ -322,6 +360,9 @@
     state.categories.push(AI ? AI.categorizeOne(text) : "其他");
     renderOpinions();
     $("opinion-input").value = "";
+    /* 纳入即同步：手机「班级约定」里马上能看到这一条 */
+    publishClassRules();
+    scheduleAutoSave();
   }
 
   /* ---------- 第 2 页：分析 ---------- */

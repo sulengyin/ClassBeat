@@ -25,9 +25,13 @@ check(/route == "\/api\/class-rules"[\s\S]{0,160}if !loopback/.test(routes),
   "POST 仅本机可写，局域网手机不能篡改");
 check(/class-rules-view\.json/.test(routes), "视图落独立文件，不混进 config.json");
 check(/up_to|rulesDigest/.test(routes) && /tipRules/.test(routes), "响应含定稿与条件两块");
+check(/clean_rule_opinions/.test(routes) && /"opinions"/.test(routes), "响应含已纳入的意见");
+check(/opinions 必须是数组/.test(routes), "写入时校验 opinions 是数组");
+check(/MAX_ITEMS[\s\S]{0,200}MAX_CHARS|MAX_CHARS/.test(routes), "意见有条数与长度上限，防大文件");
 
 /* 2. 桌面推送：定稿 / 条件增删 / 启动都会发布 */
-const pubStart = appSrc.indexOf("function publishClassRules()");
+/* 从 buildClassRulesView 起截：推送体怎么组装也在这一段里 */
+const pubStart = appSrc.indexOf("function buildClassRulesView(");
 const pubEnd = appSrc.indexOf("\n  /* ---------- AI 配置", pubStart);
 if (pubStart < 0 || pubEnd < 0) {
   console.error("FAIL  找不到 publishClassRules");
@@ -36,6 +40,8 @@ if (pubStart < 0 || pubEnd < 0) {
 const pubBlock = appSrc.slice(pubStart, pubEnd);
 check(/fetch\("\/api\/class-rules"/.test(pubBlock), "推送到专用 API");
 check(/rulesDigest/.test(pubBlock) && /tipRules/.test(pubBlock), "推送内容与大屏同源");
+check(/buildClassRulesView\(texts, state\.opinions, state\.categories\)/.test(pubBlock),
+  "推送带上已纳入的意见");
 const pubCount = (appSrc.match(/publishClassRules\(\)/g) || []).length;
 check(pubCount >= 5, "定稿、条件增删、启动都触发推送", "共 " + pubCount + " 处");
 
@@ -43,6 +49,10 @@ check(pubCount >= 5, "定稿、条件增删、启动都触发推送", "共 " + p
 {
   const calls = [];
   const ctx = {
+    state: {
+      opinions: [{ id: "a", text: "  我想课间出去活动，不想一直坐着。 " }, { id: "b", text: "   " }],
+      categories: ["活动", "其他"]
+    },
     root: {
       location: { protocol: "http:" },
       fetch: (url, opts) => { calls.push({ url, opts }); return Promise.resolve({ ok: true }); },
@@ -63,16 +73,34 @@ check(pubCount >= 5, "定稿、条件增删、启动都触发推送", "共 " + p
   const body = JSON.parse(calls[0].opts.body);
   check(body.rulesDigest[0] === "课间先喝水", "请求体含定稿条款");
   check(body.tipRules[0].text === "安静休息", "请求体含已生效条件");
+  check(body.opinions.length === 1, "请求体含已纳入意见，空白行不上报", "共 " + body.opinions.length + " 条");
+  check(body.opinions[0].text === "我想课间出去活动，不想一直坐着。", "意见保留原话并压掉首尾空白");
+  check(body.opinions[0].category === "活动", "意见带上分类，手机端可选读");
+
+  ctx.__pub();
+  check(calls.length === 1, "内容没变不重复推送，保存连点也只发一次");
+
+  ctx.state.opinions.push({ id: "c", text: "希望午休时能看一会儿书。" });
+  ctx.state.categories.push("活动");
+  ctx.__pub();
+  check(calls.length === 2, "新纳入一条意见后立刻同步到手机");
+  const body2 = JSON.parse(calls[1].opts.body);
+  check(body2.opinions.length === 2 && body2.opinions[1].text === "希望午休时能看一会儿书。",
+    "新意见排在已有意见之后");
 
   ctx.root.location.protocol = "file:";
   ctx.__pub();
-  check(calls.length === 1, "单文件版（file://）跳过推送，不报错");
+  check(calls.length === 2, "单文件版（file://）跳过推送，不报错");
 }
 
 /* 4. 手机页：只读入口，不写 */
 check(/id="rulesCard"/.test(phone) && /id="rulesLoad"/.test(phone), "手机页有「班级约定」入口");
 check(/fetch\(API \+ "\/api\/class-rules"/.test(phone), "手机页读取专用 API");
 check(/renderRulesBlock/.test(phone), "有只读渲染函数");
+check(/id="rulesOpinions"/.test(phone) && /renderOpinions\(/.test(phone),
+  "手机页有「听听大家怎么说」只读区块");
+check(/loadRules\(true\)/.test(phone), "扫码进页面先静默读一次，不用手点");
+check(/d\.opinions/.test(phone), "手机页渲染的是服务端回来的 opinions");
 const rulesJs = phone.slice(phone.indexOf("rulesLoad.addEventListener"));
 check(!/method:\s*"POST"/.test(rulesJs.slice(0, 900)), "手机端只读，不提供写入");
 
