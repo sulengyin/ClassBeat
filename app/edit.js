@@ -92,6 +92,8 @@
 
   function close() {
     closePicker();
+    /* 演练卡片只是看一眼，退出编辑就别留在屏上 */
+    if (root.SmartEnv && root.SmartEnv.previewVolume) root.SmartEnv.previewVolume(0);
     rootEl.classList.remove("show");
     document.body.classList.remove("editing");
     gateEl.style.display = "none";
@@ -342,18 +344,26 @@
     volumeSec.appendChild(vEnableLabel);
     var vGrid = h("div", "ep-smart-grid");
     var vThreshold = smartNumber(v.threshold, 50, 100, 1);
-    vGrid.appendChild(smartField("提醒阈值（分贝）", vThreshold, "默认75"));
+    var vDuration = smartNumber(v.durationMs / 1000, 1, 10, 1);
+    var vQuiet = smartNumber(v.quietMs / 1000, 2, 120, 1);
+    var vEscalate = smartNumber(v.escalateMs / 1000, 3, 120, 1);
+    vGrid.appendChild(smartField("提醒阈值（分贝）", vThreshold, "超过这个音量算大声，默认75"));
+    vGrid.appendChild(smartField("大声持续多久弹出提醒（秒）", vDuration, "连续大声满这么久才弹，默认3"));
+    vGrid.appendChild(smartField("安静多久自动收起（秒）", vQuiet, "降到阈值以下并保持这么久，弹窗自己消失，默认10"));
+    vGrid.appendChild(smartField("大声持续多久升级紧急（秒）", vEscalate, "从开始大声算起，满这么久换成橙色紧急提醒，默认15"));
     volumeSec.appendChild(vGrid);
+    volumeSec.appendChild(h("p", "ep-note",
+      "流程：超过阈值持续" + Math.round(v.durationMs / 1000) + "秒 → 黄色轻声提醒 → 继续大声到"
+      + Math.round(v.escalateMs / 1000) + "秒 → 橙色紧急提醒 → 声音降下来并保持"
+      + Math.round(v.quietMs / 1000) + "秒 → 自动收起。学生不需要点任何按钮。"));
     var vAdvanced = document.createElement("details");
     vAdvanced.className = "ep-smart-adv";
     vAdvanced.appendChild(h("summary", null, "高级设置"));
     var vAdvancedGrid = h("div", "ep-smart-grid");
-    var vDuration = smartNumber(v.durationMs / 1000, 1, 10, 1);
-    var vCooldown = smartNumber(v.cooldownMs / 1000, 10, 300, 10);
+    var vCooldown = smartNumber(v.cooldownMs / 1000, 0, 300, 10);
     var vOffset = smartNumber(v.offset, 0, 120, 1);
-    vAdvancedGrid.appendChild(smartField("持续时长（秒）", vDuration, "默认3"));
-    vAdvancedGrid.appendChild(smartField("冷却时间（秒）", vCooldown, "默认60"));
-    vAdvancedGrid.appendChild(smartField("校准偏移", vOffset, "默认90"));
+    vAdvancedGrid.appendChild(smartField("收起后冷却（秒）", vCooldown, "默认0：不冷却，再吵会立刻提醒"));
+    vAdvancedGrid.appendChild(smartField("校准偏移", vOffset, "默认90，让读数接近现场分贝"));
     vAdvanced.appendChild(vAdvancedGrid);
     volumeSec.appendChild(vAdvanced);
     var vActions = h("div", "ep-opts");
@@ -363,6 +373,8 @@
         enabled: vEnable.checked,
         threshold: Number(vThreshold.value),
         durationMs: Number(vDuration.value) * 1000,
+        quietMs: Number(vQuiet.value) * 1000,
+        escalateMs: Number(vEscalate.value) * 1000,
         cooldownMs: Number(vCooldown.value) * 1000,
         offset: Number(vOffset.value)
       });
@@ -376,7 +388,18 @@
       root.SmartEnv.applyVolumeConfig();
       flash("已停止"); renderBody();
     });
-    vActions.appendChild(vSave); vActions.appendChild(vStop);
+    /* 不用真喊也能看效果：点一下轻声、再点紧急、第三下收起 */
+    var vPreviewLv = 0;
+    var vPreview = h("button", "ep-opt", "预览卡片");
+    vPreview.addEventListener("click", function () {
+      vPreviewLv = vPreviewLv === 0 ? 1 : (vPreviewLv === 1 ? 2 : 0);
+      var now = root.SmartEnv.previewVolume(vPreviewLv);
+      vPreview.textContent = now === 0 ? "预览卡片"
+        : (now === 2 ? "预览：紧急（再点收起）" : "预览：轻声（再点紧急）");
+      flash(now === 0 ? "已收起预览"
+        : (now === 2 ? "这是紧急提醒的样子" : "这是轻声提醒的样子"));
+    });
+    vActions.appendChild(vSave); vActions.appendChild(vStop); vActions.appendChild(vPreview);
     volumeSec.appendChild(vActions);
     bodyEl.appendChild(volumeSec);
 

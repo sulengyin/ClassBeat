@@ -11,9 +11,11 @@
 
   var DEFAULT_VOLUME = {
     enabled: false,
-    threshold: 75,
-    durationMs: 3000,
-    cooldownMs: 60000,
+    threshold: 75,        // 超过这个分贝算"大声"
+    durationMs: 3000,     // 大声连续多少毫秒弹出轻声提醒
+    escalateMs: 15000,    // 从开始大声算起连续多少毫秒升级为紧急提醒
+    quietMs: 10000,       // 降到阈值以下连续多少毫秒自动收起弹窗
+    cooldownMs: 0,        // 收起后多少毫秒内不再弹（默认不冷却）
     offset: 90,
     mutedUntil: 0
   };
@@ -53,7 +55,9 @@
       enabled: p.enabled === true,
       threshold: num(p.threshold, DEFAULT_VOLUME.threshold, 50, 100),
       durationMs: num(p.durationMs, DEFAULT_VOLUME.durationMs, 1000, 10000),
-      cooldownMs: num(p.cooldownMs, DEFAULT_VOLUME.cooldownMs, 10000, 300000),
+      escalateMs: num(p.escalateMs, DEFAULT_VOLUME.escalateMs, 1000, 300000),
+      quietMs: num(p.quietMs, DEFAULT_VOLUME.quietMs, 1000, 300000),
+      cooldownMs: num(p.cooldownMs, DEFAULT_VOLUME.cooldownMs, 0, 300000),
       offset: num(p.offset, DEFAULT_VOLUME.offset, 0, 120),
       mutedUntil: num(p.mutedUntil, 0, 0, Date.now() + 86400000 * 365)
     };
@@ -75,7 +79,9 @@
     next.enabled = next.enabled === true;
     next.threshold = num(next.threshold, 75, 50, 100);
     next.durationMs = num(next.durationMs, 3000, 1000, 10000);
-    next.cooldownMs = num(next.cooldownMs, 60000, 10000, 300000);
+    next.escalateMs = Math.max(next.durationMs, num(next.escalateMs, 15000, 1000, 300000));
+    next.quietMs = num(next.quietMs, 10000, 1000, 300000);
+    next.cooldownMs = num(next.cooldownMs, 0, 0, 300000);
     next.offset = num(next.offset, 90, 0, 120);
     next.mutedUntil = num(next.mutedUntil, 0, 0, Date.now() + 86400000 * 365);
     write(KEY.volume, next);

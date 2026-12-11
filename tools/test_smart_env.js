@@ -32,17 +32,59 @@ function cache(daily, age) {
 
 async function main() {
   check(C.volume().enabled === false && C.volume().threshold === 75, "音量默认关闭且阈值为75");
+  check(C.volume().escalateMs === 15000 && C.volume().quietMs === 10000, "默认15秒升级、10秒自动收起");
+  check(C.volume().cooldownMs === 0, "默认不收尾冷却");
+  check(C.saveVolume({ quietMs: 8000, escalateMs: 12000 }).quietMs === 8000, "安静收起秒数可保存");
+  check(C.saveVolume({ escalateMs: 1000, durationMs: 5000 }).escalateMs === 5000, "升级秒数不会早于弹窗秒数");
+  C.saveVolume({ quietMs: 10000, escalateMs: 15000, durationMs: 3000 });
   check(C.weather().enabled === false && !("credential" in C.weather()), "天气默认关闭且无凭据字段");
   check(V.rmsToDb(0.1, 90) === 70, "RMS换算相对分贝正确");
 
   let now = 0;
-  let d = V.createDetector({ threshold: 75, durationMs: 3000, cooldownMs: 60000, mutedUntil: 0 }, () => now);
-  check(!d.push(80, 0) && !d.push(80, 2999) && d.push(80, 3000), "持续3秒才触发警告");
-  check(!d.push(80, 3001) && !d.push(80, 59999) && d.push(80, 63000), "冷却60秒内不重复触发");
-  d = V.createDetector({ threshold: 75, durationMs: 3000, cooldownMs: 60000, mutedUntil: 10000 }, () => now);
-  check(!d.push(90, 5000) && !d.push(90, 10000) && d.push(90, 13000), "安静10分钟期间不触发，结束后重新累计");
-  d = V.createDetector({ threshold: 75, durationMs: 3000, cooldownMs: 60000, mutedUntil: 0 }, () => now);
-  check(!d.push(90, 0) && !d.push(90, 1000) && !d.push(70, 2000) && !d.push(90, 2500) && d.push(90, 5500), "降到阈值以下会重新累计持续时间");
+  const VCONF = { threshold: 75, durationMs: 3000, escalateMs: 15000, quietMs: 10000, cooldownMs: 0, mutedUntil: 0 };
+  const mk = (patch) => V.createDetector(Object.assign({}, VCONF, patch || {}), () => now);
+
+  let d = mk();
+  check(!d.push(80, 0) && !d.push(80, 2999), "大声不满3秒不弹窗");
+  let ev = d.push(80, 3000);
+  check(ev && ev.type === "show" && ev.level === 1 && d.level() === 1, "大声满3秒弹出一级提醒");
+  check(!d.push(80, 6000) && !d.push(80, 14999) && d.level() === 1, "一级提醒期间不重复弹窗");
+  ev = d.push(80, 15000);
+  check(ev && ev.type === "escalate" && ev.level === 2 && d.level() === 2, "继续大声满15秒升级二级提醒");
+  check(!d.push(80, 40000) && d.level() === 2, "二级提醒保持，不重复升级");
+  check(!d.push(70, 41000) && d.level() === 2, "刚降下来还不收起");
+  check(!d.push(70, 50999) && d.level() === 2, "安静不满10秒仍保持");
+  ev = d.push(70, 51000);
+  check(ev && ev.type === "hide" && d.level() === 0, "安静满10秒自动收起");
+  check(!d.push(80, 52000) && !d.push(80, 54999) && !d.level(), "收起后重新累计，不满3秒不弹");
+  check(d.push(80, 55000) && d.level() === 1, "收起后再次大声满3秒会重新弹");
+
+  d = mk();
+  check(!d.push(90, 0) && !d.push(90, 1000) && !d.push(70, 2000) && !d.push(90, 2500) && d.push(90, 5500),
+    "掉到阈值以下会重新累计持续时间");
+
+  d = mk();
+  d.push(80, 0);
+  check(d.push(80, 3000) && d.level() === 1, "计时起点正确");
+  check(!d.push(73, 9000) && d.level() === 1, "阈值附近回差带不打断提醒");
+  ev = d.push(80, 16000);
+  check(ev && ev.type === "escalate", "回差抖动不影响升级计时");
+
+  d = mk({ mutedUntil: 10000 });
+  check(!d.push(90, 5000) && d.level() === 0 && !d.push(90, 10000), "静默期内不弹窗");
+  check(d.push(90, 13000) && d.level() === 1, "静默结束后重新累计");
+
+  d = mk({ cooldownMs: 60000 });
+  d.push(80, 0); d.push(80, 3000);
+  d.push(70, 5000); ev = d.push(70, 15000);
+  check(ev && ev.type === "hide", "冷却模式同样能自动收起");
+  check(!d.push(80, 60000) && !d.push(80, 70000) && d.level() === 0, "冷却期内不再弹出");
+  check(d.push(80, 110000) && d.level() === 1, "冷却结束后恢复提醒");
+
+  d = mk();
+  d.push(80, 0); d.push(80, 3000);
+  ev = d.push(70, 4000);
+  check(ev === null && d.level() === 1, "微弱回落不会误收起");
 
   check(W.addDays("2026-12-31", 1) === "2027-01-01", "跨年日期计算正确");
   check(W.kindOfCode(0) === "sun", "WMO晴天识别");

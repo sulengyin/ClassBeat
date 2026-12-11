@@ -1333,24 +1333,85 @@ body[data-theme="dark"] #flower-valley{opacity:.88!important}
 body[data-theme="dark"] .aura{opacity:1!important}
 .weather-art{display:none!important}
 
+/* ---------- 音量提醒卡片：屏幕正中、最后排也要看得清 ----------
+   无按钮：靠"安静下来"自动收起，不让学生用手点掉。
+   一级黄卡轻声提醒，二级橙卡紧急提醒（红只留给老师手勾的紧急）。 */
 .volume-alert{
-  position:fixed;top:3.2vmin;left:50%;transform:translateX(-50%);z-index:10001;
-  display:flex;align-items:center;gap:1.6vmin;padding:1.5vmin 2vmin;
-  border:.32vmin solid var(--line);border-radius:1.6vmin;background:var(--yellow);
-  color:#31231A;box-shadow:.6vmin .7vmin 0 rgba(58,42,30,.22);
-  font-family:system-ui,"Microsoft YaHei",sans-serif;
+  position:fixed;inset:0;z-index:10001;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;padding:4vmin;
 }
 .volume-alert[hidden]{display:none}
-.volume-alert-icon{font-size:4vmin;line-height:1;transform:rotate(-8deg)}
-.volume-alert-box{display:flex;flex-direction:column;gap:.45vmin;min-width:30vmin}
-.volume-alert-box strong{font-size:2.5vmin;line-height:1.2}
-.volume-alert-box span{font-size:1.55vmin;line-height:1.35;color:#6B5545}
-.volume-alert-actions{display:flex;gap:1vmin;margin-top:.55vmin}
-.volume-alert-actions button{
-  font:700 1.45vmin/1.2 inherit;padding:.7vmin 1.2vmin;border:.2vmin solid #3A2A1E;
-  border-radius:.8vmin;background:#FFF8E7;color:#31231A;cursor:pointer;
+.volume-alert-card{
+  --vol-th:62.5%;
+  position:relative;width:min(86vmin,1180px);
+  display:flex;flex-direction:column;gap:2.4vmin;
+  padding:4.6vmin 5.4vmin 4.2vmin;
+  border:.56vmin solid var(--line);border-radius:3.2vmin 2.4vmin 3.4vmin 2.2vmin;
+  background:var(--yellow);color:#31231A;
+  box-shadow:1.3vmin 1.5vmin 0 rgba(58,42,30,.24);
+  transform:rotate(-.5deg);
+  transition:background-color .5s var(--e-soft);
+  animation:volume-in .42s var(--e-spring) both;
 }
-.volume-alert-actions .volume-mute{background:#3A2A1E;color:#FFF8E7}
+.volume-alert[data-level="2"] .volume-alert-card{background:var(--orange)}
+.volume-alert-pill{
+  align-self:flex-start;display:inline-flex;align-items:center;gap:1.1vmin;
+  padding:.9vmin 2vmin 1vmin;border:.3vmin solid var(--line);
+  border-radius:1.1vmin 1.7vmin 1.3vmin .9vmin;
+  background:#3A2A1E;color:#FFF8E7;
+  font-size:2.4vmin;font-weight:900;letter-spacing:.12em;
+  box-shadow:.36vmin .36vmin 0 rgba(58,42,30,.16);
+}
+.volume-alert[data-level="2"] .volume-alert-pill{background:#7E1E18}
+.volume-alert-dot{width:1.1vmin;height:1.1vmin;border-radius:50%;background:#FFD64F;flex:none}
+.volume-alert[data-level="2"] .volume-alert-dot{background:#FFC8A0}
+.volume-alert-main{display:flex;align-items:center;gap:2.6vmin}
+.volume-alert-icon{
+  flex:none;font-size:9vmin;line-height:1;transform:rotate(-6deg);
+  text-shadow:.3vmin .4vmin 0 rgba(58,42,30,.18);
+}
+.volume-alert-title{font-size:8.4vmin;font-weight:900;line-height:1.16;letter-spacing:.01em}
+.volume-alert-meter{
+  position:relative;height:2.6vmin;border-radius:1.4vmin;overflow:hidden;
+  background:rgba(58,42,30,.13);border:.3vmin solid var(--line);
+}
+.volume-alert-meter i{
+  display:block;height:100%;width:0;background:#3A2A1E;
+  transition:width .24s linear;
+}
+/* 阈值刻度线：分贝条压到线左边，才算真的安静下来了 */
+.volume-alert-meter::after{
+  content:"";position:absolute;top:-.3vmin;bottom:-.3vmin;left:var(--vol-th);
+  width:.44vmin;background:var(--line);transform:translateX(-50%);
+}
+.volume-alert[data-level="2"] .volume-alert-meter i{background:#7E1E18}
+.volume-alert-note{
+  display:flex;align-items:baseline;gap:2vmin;
+  font-size:2.9vmin;font-weight:800;color:#6B5545;
+}
+.volume-alert[data-level="2"] .volume-alert-note{color:#5A2408}
+.volume-alert-hint{margin-left:auto;font-weight:600;color:#8A6A4A}
+.volume-alert[data-level="2"] .volume-alert-hint{color:#7A3A12}
+/* 升级时抖一次就停，不做常驻循环 */
+.volume-alert-card.escalating{animation:volume-shake .72s .16s var(--e-out) both}
+@keyframes volume-in{
+  from{opacity:0;transform:translateY(1.6vmin) scale(.94) rotate(-.5deg)}
+  to{opacity:1;transform:translateY(0) scale(1) rotate(-.5deg)}
+}
+@keyframes volume-shake{
+  0%,100%{transform:rotate(-.5deg) translateX(0)}
+  16%{transform:rotate(-.7deg) translateX(-1.2vmin)}
+  36%{transform:rotate(.4deg) translateX(1.1vmin)}
+  56%{transform:rotate(-.6deg) translateX(-.7vmin)}
+  76%{transform:rotate(0) translateX(.35vmin)}
+}
+@media (prefers-reduced-motion: reduce){
+  .volume-alert-card,.volume-alert-card.escalating{animation:none!important}
+  .volume-alert-meter i{transition:none!important}
+}
+body[data-reduce="1"] .volume-alert-card,
+body[data-reduce="1"] .volume-alert-card.escalating{animation:none!important}
+body[data-reduce="1"] .volume-alert-meter i{transition:none!important}
 </style>
 </head>
 <body data-theme="light" data-kind="break" data-tone="amber" data-focus="status" data-alert="0">
