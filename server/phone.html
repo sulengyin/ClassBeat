@@ -299,13 +299,29 @@
   "use strict";
 
   var API = location.origin;
-  /* PRR-01 SEC-03：扫码 URL 里的 token 是访问凭据，存本地供 PWA 复用。
-     教师删除令牌文件重启后旧二维码失效，手机会拿到 403，需重新扫码。 */
+  /* 扫码 URL 里的 token 是访问凭据，存本地供 PWA 复用（PRR-01 SEC-03）。
+     2026-12-11 钉钉真机：钉钉会在链接后追加 ?page_id=407。若原链接已带
+     ?t=xxx，追加的问号让 URLSearchParams 把 "xxx?page_id=407" 整串当成 t，
+     令牌比对失败就 403；脏值若写进 localStorage，还会把之前存好的正确令牌
+     冲掉，之后连干净链接也发不出消息。所以只取合法 hex 前缀，脏值绝不落盘。 */
+  function cleanToken(raw) {
+    var s = String(raw || "");
+    /* 服务端令牌是 64 位 hex（state.rs），宽松兼容 32–64 位 */
+    var m = /^[0-9a-fA-F]{32,64}/.exec(s);
+    return m ? m[0].toLowerCase() : "";
+  }
   var token = "";
   try {
-    token = new URLSearchParams(location.search).get("t") || "";
-    if (token) localStorage.setItem("classbeat-token", token);
-    else token = localStorage.getItem("classbeat-token") || "";
+    var urlToken = cleanToken(new URLSearchParams(location.search).get("t"));
+    if (urlToken) {
+      token = urlToken;
+      localStorage.setItem("classbeat-token", token);
+    } else {
+      /* URL 没有合法 t：回退本地；历史脏值也过一遍，过滤后回写 */
+      var saved = localStorage.getItem("classbeat-token") || "";
+      token = cleanToken(saved);
+      if (token && token !== saved) localStorage.setItem("classbeat-token", token);
+    }
   } catch (e) { token = ""; }
   function auth(extra) {
     var h = extra || {};

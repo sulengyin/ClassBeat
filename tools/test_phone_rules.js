@@ -119,5 +119,34 @@ check(/还没有方案/.test(appSrc) && /还没有约定/.test(appSrc), "空页�
 check(/hasOwnProperty\.call\(d, "opinions"\)/.test(phone), "手机端能区分「教室端太旧」与「还没纳入」");
 check(/同步于/.test(phone), "手机端显示同步时间");
 
+/* 6. 令牌解析：钉钉往带 ?t= 的链接后追加 ?page_id= 时，t 值会被污染成
+      "64位hex?page_id=407"。脏令牌必须截掉杂质，且绝不写回 localStorage，
+      否则会把之前存好的正确令牌冲掉，干净链接也跟着失效。2026-12-11 真机问题。 */
+check(/function cleanToken\(raw\)/.test(phone), "手机页有 cleanToken 令牌清洗函数");
+check(/\^\[0-9a-fA-F\]\{32,64\}/.test(phone), "只接受 32–64 位十六进制前缀");
+/* 从手机页里抽出真实函数，用 vm 跑污染样例，验证行为而非只看正则 */
+{
+  const m = /function cleanToken\(raw\) \{[\s\S]*?\n  \}/.exec(phone);
+  if (!m) {
+    check(false, "能抽出 cleanToken 函数体做行为测试");
+  } else {
+    const ctx = { console };
+    vm.createContext(ctx);
+    vm.runInContext(m[0] + ";globalThis.__clean = cleanToken;", ctx);
+    const T = "a1b2c3d4".repeat(8); // 64 位合法令牌
+    check(ctx.__clean(T) === T, "干净令牌原样通过");
+    check(ctx.__clean(T + "?page_id=407") === T, "问号追加的 page_id 被截掉");
+    check(ctx.__clean(T + "&page_id=407") === T, "& 追加的参数被截掉");
+    check(ctx.__clean("") === "", "空值返回空");
+    check(ctx.__clean("short?page_id=407") === "", "非 32 位以上的脏值整段丢弃");
+    check(ctx.__clean(T.toUpperCase() + "?x") === T, "大写令牌归一为小写，与服务端比对一致");
+  }
+}
+/* 落盘守卫：URL 脏 t 不能冲掉 localStorage 里的正确令牌 */
+check(/urlToken\)[\s\S]{0,120}localStorage\.setItem\("classbeat-token", token\)/.test(phone)
+      && /else[\s\S]{0,200}localStorage\.getItem\("classbeat-token"\)/.test(phone),
+  "URL 无合法 t 才回退本地，脏值不写入 localStorage");
+check(/cleanToken\(saved\)/.test(phone), "本地历史脏值也被过滤后回写");
+
 console.log("\n通过 " + pass + " / 失败 " + fail);
 process.exit(fail ? 1 : 0);
