@@ -858,19 +858,36 @@
     });
   }
 
-  /* 意见同样只读：编号 + 原话。分类是老师端的分析标签，学生看原话就够。 */
-  function renderOpinions(node, items) {
+  function syncText(at) {
+    var ms = Number(at) || 0;
+    if (!(ms > 0)) return "";
+    var d = new Date(ms);
+    var hh = d.getHours(), mm = d.getMinutes();
+    return "同步于 " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+
+  /* 意见同样只读：编号 + 原话。分类是老师端的分析标签，学生看原话就够。
+     stale：服务端返回里根本没有 opinions 字段，说明教室机还是旧版本。
+     三种情况分开说，省得老师对着空列表猜是没同步还是坏了。 */
+  function renderOpinions(node, items, stale, at) {
     node.textContent = "";
-    /* 有意见才留「同学原话，按录入顺序」这句；空态自己会说话 */
-    if (el.rulesOpinionsHint) el.rulesOpinionsHint.hidden = !(items && items.length);
-    if (!items || !items.length) {
-      var empty = document.createElement("div");
-      empty.className = "cfgHint";
-      empty.textContent = "还没有纳入的意见";
-      node.appendChild(empty);
+    var list = Array.isArray(items) ? items : [];
+    var hint = el.rulesOpinionsHint;
+    if (stale) {
+      if (hint) {
+        hint.hidden = false;
+        hint.textContent = "教室端还没升级到这一版，升级后这里才会显示意见。";
+      }
       return;
     }
-    items.forEach(function (x, i) {
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = list.length
+        ? "同学原话，按录入顺序。" + syncText(at)
+        : "还没有纳入的意见。在大屏上贴一条并点「保存」，再刷新这里。";
+    }
+    if (!list.length) return;
+    list.forEach(function (x, i) {
       var text = typeof x === "string" ? x : (x && x.text ? x.text : "");
       if (!text) return;
       var row = document.createElement("div");
@@ -899,7 +916,9 @@
           return;
         }
         renderRulesBlock(el.rulesDigest, d.rulesDigest, "还没有定稿的约定");
-        renderOpinions(el.rulesOpinions, d.opinions);
+        /* 有字段（哪怕是空数组）才说明教室端认这个板块 */
+        var hasOps = Object.prototype.hasOwnProperty.call(d, "opinions");
+        renderOpinions(el.rulesOpinions, d.opinions, !hasOps, d.updatedAt);
         renderRulesBlock(el.rulesTips, d.tipRules, "还没有生效的时段提示");
         el.rulesView.hidden = false;
         if (!silent) toast("已读到班级约定");

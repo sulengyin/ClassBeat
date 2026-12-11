@@ -39,6 +39,12 @@ if (pubStart < 0 || pubEnd < 0) {
 }
 const pubBlock = appSrc.slice(pubStart, pubEnd);
 check(/fetch\("\/api\/class-rules"/.test(pubBlock), "推送到专用 API");
+/* 2026-12-11 真机问题：写接口要令牌，页面却从来没取过，403 被 catch 当成功吞掉 */
+check(/X-ClassBeat-Token/.test(pubBlock), "推送带令牌头");
+check(/\/api\/access-token/.test(appSrc) && /function warmToken/.test(appSrc),
+  "页面自己取同源令牌（规则共创页没引 remote.js）");
+check(/r\.ok === false[\s\S]{0,120}_sig = ""/.test(pubBlock),
+  "403/500 清签名，下次保存会重试");
 check(/rulesDigest/.test(pubBlock) && /tipRules/.test(pubBlock), "推送内容与大屏同源");
 check(/buildClassRulesView\(texts, state\.opinions, state\.categories\)/.test(pubBlock),
   "推送带上已纳入的意见");
@@ -55,6 +61,7 @@ check(pubCount >= 5, "定稿、条件增删、启动都触发推送", "共 " + p
     },
     root: {
       location: { protocol: "http:" },
+      Remote: { token: "t0k3n" },
       fetch: (url, opts) => { calls.push({ url, opts }); return Promise.resolve({ ok: true }); },
       Store: {
         texts: () => ({
@@ -76,6 +83,7 @@ check(pubCount >= 5, "定稿、条件增删、启动都触发推送", "共 " + p
   check(body.opinions.length === 1, "请求体含已纳入意见，空白行不上报", "共 " + body.opinions.length + " 条");
   check(body.opinions[0].text === "我想课间出去活动，不想一直坐着。", "意见保留原话并压掉首尾空白");
   check(body.opinions[0].category === "活动", "意见带上分类，手机端可选读");
+  check(calls[0].opts.headers["X-ClassBeat-Token"] === "t0k3n", "真实请求头里有令牌");
 
   ctx.__pub();
   check(calls.length === 1, "内容没变不重复推送，保存连点也只发一次");
@@ -103,6 +111,13 @@ check(/loadRules\(true\)/.test(phone), "扫码进页面先静默读一次，不�
 check(/d\.opinions/.test(phone), "手机页渲染的是服务端回来的 opinions");
 const rulesJs = phone.slice(phone.indexOf("rulesLoad.addEventListener"));
 check(!/method:\s*"POST"/.test(rulesJs.slice(0, 900)), "手机端只读，不提供写入");
+
+/* 5. 页面不预填：分析和方案只能由老师点「开始分析」产生 */
+check(!/if \(!resumed && AI\)/.test(appSrc), "打开页面不预置分析结果");
+check(!/D && D\.final/.test(appSrc), "定稿/提醒/复制不再退回预置条款");
+check(/还没有方案/.test(appSrc) && /还没有约定/.test(appSrc), "空页给的是下一步引导，不是示例内容");
+check(/hasOwnProperty\.call\(d, "opinions"\)/.test(phone), "手机端能区分「教室端太旧」与「还没纳入」");
+check(/同步于/.test(phone), "手机端显示同步时间");
 
 console.log("\n通过 " + pass + " / 失败 " + fail);
 process.exit(fail ? 1 : 0);

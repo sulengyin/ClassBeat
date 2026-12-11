@@ -4,7 +4,6 @@
 (function (root) {
   "use strict";
 
-  var D = root.ClassRulesData;
   var AI = root.ClassRulesAI;
   var $ = function (id) { return document.getElementById(id); };
   var pages = [].slice.call(document.querySelectorAll(".page"));
@@ -231,27 +230,96 @@
     return { rulesDigest: digest, tipRules: tips, opinions: ops };
   }
 
+  /* 写接口一律要令牌（服务端 POST 先查 token，再查 loopback）。
+     规则共创页是独立页面，没有引 remote.js，root.Remote.token 一直是空的，
+     于是每次推送都被 403 挡掉，而 fetch 的 catch 只接网络错误，403 被当成成功，
+     签名记下后就再也不重试——这就是「手机看不到已纳入意见」的真正原因。
+     这里自己向同源的 /api/access-token 取一次（服务端只放行本机同源请求）。 */
+  var tokenCache = "";
+  var tokenWaiters = [];
+  var tokenPending = false;
+  function flushTokenWaiters(tok) {
+    var list = tokenWaiters;
+    tokenWaiters = [];
+    list.forEach(function (fn) { try { fn(tok); } catch (e) { } });
+  }
+  /* 取到令牌后回调；并发调用合并成一次请求，不会重复打接口 */
+  function warmToken(done) {
+    if (!root.location || !/^https?:$/.test(root.location.protocol)) return "";
+    if (done) tokenWaiters.push(done);
+    var cached = (root.Remote && root.Remote.token) || tokenCache;
+    if (cached) {
+      tokenCache = cached;
+      flushTokenWaiters(cached);
+      return cached;
+    }
+    if (tokenPending || !root.fetch) return "";
+    tokenPending = true;
+    root.fetch("/api/access-token", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        tokenPending = false;
+        if (d && d.ok && d.token) {
+          tokenCache = d.token;
+          if (root.Remote) root.Remote.token = tokenCache;
+          flushTokenWaiters(tokenCache);
+        } else {
+          tokenWaiters = [];
+        }
+      })
+      .catch(function () {
+        /* 取不到就下次再取，不影响本地编辑 */
+        tokenPending = false;
+        tokenWaiters = [];
+      });
+    return "";
+  }
+
   /* 把定稿条款、已生效条件与已纳入意见推到本地服务，手机端只读查看。
      权威数据仍是大屏 localStorage；这里只发布一份视图副本。
      单文件版（file://）没有服务端，直接跳过。
      内容没变就不重复 POST：保存、翻页、恢复历史都会走到这里。 */
-  function publishClassRules() {
+  function publishClassRules(force) {
     if (!root.fetch || !root.location || !/^https?:$/.test(root.location.protocol)) return;
     var texts = (root.Store && root.Store.texts && root.Store.texts()) || {};
     var body = buildClassRulesView(texts, state.opinions, state.categories);
     var sig = JSON.stringify(body);
-    if (sig === publishClassRules._sig) return;
+    /* force：服务端刚升级、页面没重载时签名会挡住重推，这时必须硬发一次。
+       旧服务端收到 opinions 后会静默丢掉，但返回 200，签名照样记下——
+       单看签名根本发现不了「推了但没存」，所以切回前台就重发。 */
+    if (!force && sig === publishClassRules._sig) return;
     /* 先记签名再发：同一份内容连点几次保存只发一次；
        发失败就把签名清掉，下次保存自动重试 */
+    var tok = (root.Remote && root.Remote.token) || tokenCache;
+    if (!tok) {
+      /* 令牌还没取到：这次不发，取到后再补发；不记签名，免得挡住下一次。
+         并发调用只排一个回调，避免一次保存连发好几遍。 */
+      if (!publishClassRules._waiting) {
+        publishClassRules._waiting = true;
+        warmToken(function () {
+          publishClassRules._waiting = false;
+          publishClassRules(true);
+        });
+      }
+      return;
+    }
     publishClassRules._sig = sig;
     try {
-      var tok = root.Remote && root.Remote.token;
-      var headers = { "Content-Type": "application/json" };
-      if (tok) headers["X-ClassBeat-Token"] = tok;
+      var headers = { "Content-Type": "application/json", "X-ClassBeat-Token": tok };
       root.fetch("/api/class-rules", {
         method: "POST",
         headers: headers,
         body: sig
+      }).then(function (r) {
+        /* 403/500 也算没推成功：清签名，下次保存自动重试 */
+        if (!r || r.ok === false) {
+          if (publishClassRules._sig === sig) publishClassRules._sig = "";
+          /* 服务重装/换令牌后缓存会失效：403 时丢掉，下次重新取 */
+          if (r && r.status === 403) {
+            tokenCache = "";
+            if (root.Remote) root.Remote.token = "";
+          }
+        }
       }).catch(function () {
         if (publishClassRules._sig === sig) publishClassRules._sig = "";
       });
@@ -475,6 +543,11 @@
   function renderPlans() {
     var grid = $("plans-grid");
     grid.innerHTML = "";
+    if (!(state.plans || []).length) {
+      grid.appendChild(el("div", "opinion-empty",
+        "还没有方案。先在「意见整理与 AI 发现」录入意见，再点「开始分析」。"));
+      return;
+    }
     (state.plans || []).forEach(function (plan) {
       var card = el("div", "plan-card" + (state.selectedPlan === plan.id ? " picked" : ""));
       card.appendChild(el("span", "plan-badge", plan.id || "?"));
@@ -599,7 +672,7 @@
     if (!state.confirmed) return false;
     if (!root.Store || typeof root.Store.patchTexts !== "function") return false;
     root.Store.patchTexts({ rulesDigest: state.draft.slice() });
-    if (typeof publishClassRules === "function") publishClassRules();
+    if (typeof publishClassRules === "function") publishClassRules(true);
     var chip = $("lab-save-chip");
     if (chip) chip.textContent = "已同步大屏";
     return true;
@@ -618,7 +691,11 @@
   function renderFinal() {
     var ol = $("final-items");
     ol.innerHTML = "";
-    var items = state.draft.length ? state.draft : (D && D.final ? D.final.items : []);
+    /* 只显示这一轮改出来的修订稿；没走完流程就空着，不拿预置条款充数 */
+    var items = state.draft || [];
+    if (!items.length) {
+      ol.appendChild(el("li", "final-empty", "还没有约定。先在上一页讨论、修订，再点「保存修订稿」。"));
+    }
     items.forEach(function (t) { ol.appendChild(el("li", null, t)); });
     var seal = $("final-seal");
     seal.textContent = state.confirmed ? "已确认" : "待教师确认";
@@ -631,7 +708,7 @@
   /* ---------- 第 6 页：按条件出示提示语 ---------- */
   var Tips = root.ClassRulesTips;
   function tipRules() {
-    return state.draft.length ? state.draft : (D && D.final ? D.final.items : []);
+    return state.draft || [];
   }
 
   /* ---------- 按条件出示：教师一句话 → AI 解析 → 逐条确认 ---------- */
@@ -887,8 +964,9 @@
     return text.length > 90 ? text.slice(0, 88) + "…" : text;
   }
   function renderCopy() {
-    var items = state.draft.length ? state.draft : (D && D.final ? D.final.items : []);
-    $("copy-preview").textContent = toReminderText(items);
+    var items = state.draft || [];
+    $("copy-preview").textContent = items.length ? toReminderText(items) : "还没有定稿内容。";
+    $("copy-preview").classList.toggle("is-empty", !items.length);
     var btn = $("btn-copy");
     btn.disabled = !state.confirmed;
     if (!state.confirmed) $("copy-feedback").textContent = "";
@@ -1011,6 +1089,7 @@
       btn.addEventListener("click", function () {
         saveLabDraft(false);
         syncDigestToScreen();
+        publishClassRules(true);
       });
     });
     $("btn-history").addEventListener("click", function () {
@@ -1032,6 +1111,11 @@
     /* 离开前同步存一份：防抖有 1.2 秒窗口，输入后立刻误触「返回大屏」、
        关窗或切后台会来不及。pagehide 在 WebView/移动端比 beforeunload
        可靠，两个都挂；保存是同步写 localStorage，不依赖异步回调。 */
+    /* 页面重新可见（从大屏切回来、刚升级完切回）时硬推一次：
+       签名相同也发，保证服务端那份与眼前内容一致 */
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) publishClassRules(true);
+    });
     function flushDraftOnLeave() { saveLabDraft(true); }
     root.addEventListener("pagehide", flushDraftOnLeave);
     root.addEventListener("beforeunload", flushDraftOnLeave);
@@ -1047,13 +1131,8 @@
       state.categories = state.opinions.map(function () { return "其他"; });
     }
     renderOpinions();
-    // 初始用预置结果填充展示（明确标注来源），点「开始分析」再按配置走实时或预置
-    if (!resumed && AI) {
-      var fb = AI.fallback();
-      state.analysis = fb.analysis;
-      state.plans = fb.plans;
-      state.meta = fb.meta;
-    }
+    /* 默认什么都不预填：分析和方案只能由老师点「开始分析」产生。
+       以前这里塞了一份 fallback，打开就是别人的示例内容，容易被当成自己班的结论。 */
     renderAnalysis();
     renderPlans();
     renderEditPage();
@@ -1068,8 +1147,8 @@
     updateNav();
     var chip = $("lab-save-chip");
     if (chip) chip.textContent = resumed ? "已恢复上次进度" : "草稿未保存";
-    /* 打开时同步一次视图，手机端看到的始终是最近一次定稿/条件 */
-    publishClassRules();
+    /* 打开时先取令牌，取到再同步：手机端看到的始终是最近一次内容 */
+    warmToken(function () { publishClassRules(true); });
   }
 
   /* 从大屏跳过来时恢复窗口全屏：整页导航会退 DOM 全屏并把窗口打回 1280×720

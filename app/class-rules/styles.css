@@ -419,6 +419,10 @@ button{cursor:pointer}
 .final-title{font-family:var(--hand);font-size:4vmin;font-weight:900;text-align:center;margin-bottom:2.4vmin}
 .final-items{margin:0;padding-left:3vmin;font-size:2.4vmin;line-height:1.9}
 .final-items li{margin-bottom:1vmin}
+/* 流程没走完时第 5 页的引导句：不是内容，只是告诉老师下一步点哪 */
+.final-items li.final-empty{list-style:none;margin-left:-2.6vmin;font-size:1.9vmin;
+  color:var(--ink-3);line-height:1.7}
+.copy-preview.is-empty{color:var(--ink-3);font-size:2vmin}
 .final-seal{
   position:absolute;right:2vmin;bottom:2vmin;
   border:.4vmin solid var(--red);color:var(--red);
