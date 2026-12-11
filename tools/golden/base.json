@@ -157,6 +157,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -339,6 +375,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -1057,6 +1129,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -1239,6 +1347,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -1973,6 +2117,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -2155,6 +2335,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -2873,6 +3089,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -3080,6 +3332,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -3823,6 +4111,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -4005,6 +4329,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -4724,6 +5084,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -4906,6 +5302,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -5624,6 +6056,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -5806,6 +6274,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -6540,6 +7044,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -6722,6 +7262,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -7440,6 +8016,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -7647,6 +8259,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -8390,6 +9038,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -8572,6 +9256,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -9291,6 +10011,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -9473,6 +10229,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -10191,6 +10983,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -10373,6 +11201,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -11107,6 +11971,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -11289,6 +12189,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -12007,6 +12943,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -12214,6 +13186,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -12957,6 +13965,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -13139,6 +14183,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -13858,6 +14938,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -14040,6 +15156,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -14758,6 +15910,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -14940,6 +16128,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -15674,6 +16898,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -15856,6 +17116,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -16574,6 +17870,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -16781,6 +18113,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -17524,6 +18892,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -17706,6 +19110,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -18425,6 +19865,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -18607,6 +20083,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -19325,6 +20837,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -19507,6 +21055,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -20241,6 +21825,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -20423,6 +22043,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -21141,6 +22797,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -21348,6 +23040,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -22091,6 +23819,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -22273,6 +24037,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -23055,6 +24855,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -23237,6 +25073,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -23955,6 +25827,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -24137,6 +26045,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -24853,6 +26797,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -25035,6 +27015,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -25760,6 +27776,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -25942,6 +27994,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -26660,6 +28748,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -26867,6 +28991,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -27610,6 +29770,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -27792,6 +29988,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -28511,6 +30743,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -28693,6 +30961,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -29411,6 +31715,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -29593,6 +31933,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -30327,6 +32703,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -30509,6 +32921,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -31227,6 +33675,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -31434,6 +33918,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -32177,6 +34697,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -32359,6 +34915,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -33078,6 +35670,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -33260,6 +35888,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -33978,6 +36642,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -34160,6 +36860,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -34894,6 +37630,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -35076,6 +37848,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -35794,6 +38602,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -36001,6 +38845,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -36744,6 +39624,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -36926,6 +39842,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -37645,6 +40597,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -37827,6 +40815,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",
@@ -38545,6 +41569,42 @@
     },
     {
      "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "09:00",
+     "block": 2,
+     "end": "09:30",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
      "at": "10:15",
      "block": 5,
      "end": "10:25",
@@ -38727,6 +41787,42 @@
      "at": "13:45",
      "block": 13,
      "end": "13:55",
+     "freqKind": "each",
+     "grp": null,
+     "name": "多媒体管理员",
+     "order": 15,
+     "people": [
+      "吴书瑶"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r05",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
+     "freqKind": "each",
+     "grp": null,
+     "name": "讲台清理师",
+     "order": 12,
+     "people": [
+      "杨望舒"
+     ],
+     "peopleFrom": "people",
+     "reason": null,
+     "roleId": "r10",
+     "status": "ok",
+     "substitute": []
+    },
+    {
+     "assign": "fixed",
+     "at": "14:35",
+     "block": 15,
+     "end": "15:05",
      "freqKind": "each",
      "grp": null,
      "name": "多媒体管理员",

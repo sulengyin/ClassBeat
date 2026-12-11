@@ -960,7 +960,7 @@ check(document.body.textContent.indexOf("哪些岗位整段常驻") >= 0,
 const slots = document.querySelectorAll(".ep-slot");
 check(slots.length === 3
       && slots[0].querySelector(".ep-slot-title").textContent === "晨间自主管理"
-      && slots[1].querySelector(".ep-slot-title").textContent === "课间"
+      && slots[1].querySelector(".ep-slot-title").textContent === "课间（含大课间）"
       && slots[2].querySelector(".ep-slot-title").textContent === "午间",
   "三个时段各有标题子块分隔", slots.length + " 块");
 document.querySelectorAll(".ep-tab").filter(b => b.textContent === "今天")[0]._h.click();

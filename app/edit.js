@@ -1635,7 +1635,7 @@
     var pres = (RT && RT.config) ? (RT.config().dutyPresents || {}) : {};
     [
       { key: "reading", label: "晨间自主管理" },
-      { key: "break", label: "课间" },
+      { key: "break", label: "课间（含大课间）" },
       { key: "noon", label: "午间" }
     ].forEach(function (slot) {
       /* 每时段一个带标题的子块 + 分隔线：三行岗位列表长得一样，

@@ -5,7 +5,7 @@
    3. 默认关闭；教师显式开启才发请求；关闭/无密钥/失败一律走兜底。
    4. 请求体只含匿名意见文本，不含任何身份信息。
    5. 输出做结构 + 内容校验；超时/错误/非法返回都降级兜底，不丢已录入内容。
-   6. 界面明确区分「实时 AI」与「示范数据」。
+   6. 界面明确区分「实时 AI」与「预置结果」。
    UMD：浏览器挂 window.ClassRulesAI；node 下 module.exports 供单测。 */
 (function (root, factory) {
   "use strict";
@@ -104,10 +104,10 @@
         analysis: D.analysis,
         plans: D.plans,
         categories: categorize(D.opinions || []),
-        meta: { isDemo: true, source: "示范数据" }
+        meta: { isDemo: true, source: "预置结果" }
       };
     }
-    return { analysis: {}, plans: [], categories: [], meta: { isDemo: true, source: "示范数据（无数据文件）" } };
+    return { analysis: {}, plans: [], categories: [], meta: { isDemo: true, source: "预置结果（无数据文件）" } };
   }
 
   /* ---------- 纯逻辑：匿名辅助分类（不依赖 AI，也用于兜底） ---------- */
@@ -285,7 +285,7 @@
     if (typeof root.fetch !== "function") {
       return Promise.resolve(Object.assign(fallback(), {
         categories: categories,
-        meta: { isDemo: true, source: "示范数据（环境不支持 fetch）", reason: "no-fetch" }
+        meta: { isDemo: true, source: "预置结果（环境不支持联网）", reason: "no-fetch" }
       }));
     }
 
@@ -330,7 +330,7 @@
       fb.categories = categories;
       fb.meta = {
         isDemo: true,
-        source: "示范数据（实时 AI 不可用）",
+        source: "预置结果（实时 AI 不可用）",
         reason: reason,
         error: (reason === "timeout-retry" ? "retry-timeout: " : "") +
           String(err && err.message || err)

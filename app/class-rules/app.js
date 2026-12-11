@@ -1,6 +1,6 @@
 /* 班级规则共创实验室 · 交互控制（阶段 C 业务逻辑 + BYOK AI）
    AI 调用与兜底由 ai.js 负责；本文件管流程、录入、修订、确认、复制。
-   透明性硬要求：学生原话 / AI 归纳 / AI 建议三分；实时 / 示范明确标注。 */
+   透明性硬要求：学生原话 / AI 归纳 / AI 建议三分；实时 AI / 预置结果明确标注。 */
 (function (root) {
   "use strict";
 
@@ -282,7 +282,7 @@
     list.innerHTML = "";
     $("opinion-count").textContent = state.opinions.length + " 条";
     if (!state.opinions.length) {
-      list.appendChild(el("div", "opinion-empty", "还没有意见。先填入示例，或逐条粘贴同学的想法。"));
+      list.appendChild(el("div", "opinion-empty", "还没有意见。把同学的原话逐条贴进来。"));
       return;
     }
     state.opinions.forEach(function (op, i) {
@@ -362,7 +362,7 @@
     } else if (m && !m.isDemo) {
       st.textContent = "实时 AI"; st.className = "analysis-status live";
     } else if (m && m.isDemo) {
-      st.textContent = m.source || "示范数据";
+      st.textContent = m.source || "预置结果";
       /* 兜底原因必须让老师看见：之前只显示来源，填了密钥仍失败时无从判断是
          密钥、余额、网络还是 AI 返回格式，只能反复试。error 原文放 title 备查。 */
       if (m.error) {
@@ -376,7 +376,7 @@
       st.textContent = "尚未分析"; st.className = "analysis-status";
     }
     var chip = $("data-source-chip");
-    chip.textContent = m && !m.isDemo ? "实时 AI" : (m && m.isDemo ? "示范数据" : "示范数据");
+    chip.textContent = m && !m.isDemo ? "实时 AI" : (m ? "预置结果" : "尚未分析");
   }
 
   function runAnalysis() {
@@ -426,7 +426,7 @@
         finish(AI.fallback());
       });
     } else {
-      finish(AI ? AI.fallback() : { analysis: {}, plans: [], categories: [], meta: { isDemo: true, source: "示范数据" } });
+      finish(AI ? AI.fallback() : { analysis: {}, plans: [], categories: [], meta: { isDemo: true, source: "预置结果" } });
     }
   }
 
@@ -864,7 +864,7 @@
       tag.textContent = "实时 AI 已配置";
       tag.classList.add("live");
     } else {
-      tag.textContent = "示范模式";
+      tag.textContent = "未连接";
       tag.classList.remove("live");
     }
   }
@@ -894,11 +894,6 @@
     $("btn-add-opinion").addEventListener("click", function () { addOpinion($("opinion-input").value); });
     $("opinion-input").addEventListener("keydown", function (e) {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addOpinion(this.value); }
-    });
-    $("btn-load-demo").addEventListener("click", function () {
-      state.opinions = (D && D.opinions || []).map(function (t) { return { id: uid(), text: t }; });
-      state.categories = AI ? AI.categorize(state.opinions) : state.opinions.map(function () { return "其他"; });
-      renderOpinions();
     });
 
     $("btn-analyze").addEventListener("click", runAnalysis);
@@ -1011,7 +1006,7 @@
       state.categories = state.opinions.map(function () { return "其他"; });
     }
     renderOpinions();
-    // 初始用兜底数据填充展示（明确标注示范），点「开始分析」再按配置走实时或兜底
+    // 初始用预置结果填充展示（明确标注来源），点「开始分析」再按配置走实时或预置
     if (!resumed && AI) {
       var fb = AI.fallback();
       state.analysis = fb.analysis;

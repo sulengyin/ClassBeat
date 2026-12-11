@@ -340,6 +340,18 @@
     return [null, "no-people", "none"];
   }
 
+  /* 时段归属：大课间也算课间（2026-12-11 老师要求——「课间」这一档里
+     勾了常驻的岗位，大课间那 30 分钟也要在值日条上）。眼保健操同样是
+     ritual，但它是 5 分钟的准备动作，不并进课间。 */
+  function slotOfBlock(b) {
+    if (!b) return null;
+    if (b.type === "break") return "break";
+    if (b.type === "ritual" && String(b.name || "").indexOf("大课间") >= 0) return "break";
+    if (b.type === "reading") return "reading";
+    if (b.type === "noon") return "noon";
+    return null;
+  }
+
   function roleTriggers(role, blocks, noon, weekday, presents) {
     var freq = role.freq || {};
     var kind = freq.kind;
@@ -356,8 +368,8 @@
       });
       if (mine) {
         blocks.forEach(function (b) {
-          var k = b.type;
-          if (k !== "reading" && k !== "break" && k !== "noon") return;
+          var k = slotOfBlock(b);
+          if (!k) return;
           if ((presents[k] || []).indexOf(role.id) < 0) return;
           out.push({ at: b.start, end: b.end, block: b.seq, freqKind: "present" });
         });
@@ -369,7 +381,8 @@
 
     if (kind === "each") {
       blocks.forEach(function (b) {
-        if (b.type === "break") out.push({ at: b.start, end: b.end, block: b.seq });
+        /* 「每节课」的岗位挂在每个课间上；大课间算课间，一起挂 */
+        if (slotOfBlock(b) === "break") out.push({ at: b.start, end: b.end, block: b.seq });
       });
       return out;
     }

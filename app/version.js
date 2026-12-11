@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "0.5.55";
+  var VERSION = "0.5.56";
   var BUILD = "dev";
 
   root.AppVersion = {

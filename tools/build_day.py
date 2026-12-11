@@ -257,6 +257,19 @@ def resolve_people(role: dict, group: str | None, group_reason: str | None,
     return None, "no-people", "none"
 
 
+def slot_of_block(b: dict) -> str | None:
+    """时段归属：大课间也算课间（2026-12-11 老师要求：勾了「课间」常驻的
+    岗位，大课间那 30 分钟也要挂）。眼保健操同样是 ritual，但不并进来。"""
+    t = b.get("type")
+    if t == "break":
+        return "break"
+    if t == "ritual" and "大课间" in str(b.get("name") or ""):
+        return "break"
+    if t in ("reading", "noon"):
+        return t
+    return None
+
+
 def role_triggers(role: dict, blocks: list[dict], noon: dict, weekday: int,
                   presents: dict | None = None) -> list[dict]:
     """求一个岗位当天在哪些时刻触发。"""
@@ -271,9 +284,10 @@ def role_triggers(role: dict, blocks: list[dict], noon: dict, weekday: int,
                    for k in ("reading", "break", "noon"))
         if mine:
             for b in blocks:
-                if b["type"] not in ("reading", "break", "noon"):
+                slot = slot_of_block(b)
+                if not slot:
                     continue
-                if role["id"] not in (presents.get(b["type"]) or []):
+                if role["id"] not in (presents.get(slot) or []):
                     continue
                 out.append({"at": b["start"], "end": b["end"],
                             "block": b["seq"], "freqKind": "present"})
@@ -283,9 +297,9 @@ def role_triggers(role: dict, blocks: list[dict], noon: dict, weekday: int,
         return out
 
     if kind == "each":
-        # 只挂在课间；上课、眼保健操、午间、课后服务都不挂
+        # 挂在每个课间（大课间算课间）；上课、眼保健操、午间、课后服务都不挂
         for b in blocks:
-            if b["type"] == "break":
+            if slot_of_block(b) == "break":
                 out.append({"at": b["start"], "end": b["end"], "block": b["seq"]})
         return out
 
