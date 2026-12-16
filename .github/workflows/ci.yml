@@ -123,6 +123,7 @@ jobs:
         run: |
           node tools/test_backup.js
           node tools/test_live.js
+          node tools/test_has_local_config.js
 
       # PRR-01 整改：用真实 exportAll/importAll 跑备份→恢复往返，
       # 验证草稿/历史/选中班级/向导快照确实能恢复，AI 密钥不进备份。

@@ -128,10 +128,16 @@
      打开的不一致时，新 origin 里是样例空壳，老师看到的就是"数据没了"。
      其实配置一直躺在服务端 backups/config/ 里（每 10 秒同步落盘）——
      这里把"提示手动恢复"升级为"自动恢复"：
-       本机有快照 且 快照班名 ≠ 当前 origin 的班名
+       本机有快照 且 本机从没配置过（空壳 origin）
          → 说明这个 origin 不是老师配过的那份 → 静默恢复最新快照 → 刷新。
-       班名一致（就是这个 origin 自己的配置）→ 一个字都不动。
+       本机配置过（导入/改过，哪怕班名和旧备份不同）→ 一个字都不动。
      恢复后 backup 循环会把配置写进新 origin，以后再漂移也照样能回来。
+
+     【2026-12-16 修复】判据从「快照班名 ≠ 当前班名」改成「本机是否配置过」。
+     旧判据把「老师在同一台机器导入了另一个班的数据」误判成 origin 漂移：
+     导入后 700ms 刷新，5 秒后 bootRestore 看到新班名 ≠ 旧备份班名，
+     就把刚导入的正确数据覆盖回旧数据——老师看到的就是「对的只显示几秒」。
+     空壳 origin 的可靠特征是本机没有任何配置痕迹，不是班名不同。
      ?nosync=1（测试把浏览器时钟钉死时）豁免：e2e 的页面都是全新
      origin，服务端快照是上一轮测试留下的别的班名——不豁免的话，
      开机 2 秒后页面会被静默恢复 + 刷新，打断正在跑的用例。 */
@@ -142,6 +148,9 @@
 
   function bootRestore() {
     root.setTimeout(function () {
+      /* 先判「本机配置过没有」：配置过就绝不静默恢复。
+         这条必须在发请求之前——导入后 5 秒正是这个判断在挡旧备份回灌。 */
+      if (root.Store.hasLocalConfig && root.Store.hasLocalConfig()) return;
       list(function (items) {
         if (!items || !items.length) return;          // 服务端没有备份：首次安装，正常
         var day = items[0].day;
@@ -154,7 +163,9 @@
               var klass = ((d.config || {}).meta || {}).klass
                           || ((d.config || {}).meta || {}).school || "";
               if (!klass) return showRestoreHint(items);
-              if (klass === currentKlass()) return;   // 同一份配置，别画蛇添足
+              /* 班名一致仍保留快路径：本机没配置过、快照班名恰好等于样例班名
+                 时不必白恢复一次；真正的门槛是上面的 hasLocalConfig。 */
+              if (klass === currentKlass()) return;
               apply(d, function (r) {
                 if (r && r.ok) {
                   try { root.location.reload(); } catch (e) { /* 测试环境 */ }

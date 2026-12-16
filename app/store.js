@@ -1336,6 +1336,34 @@
      或者要人帮着打包，都得能整车搬走。撤销栈不搬——那是过程不是结果。 */
   var EXPORT_FORMAT = "rhythm-config/v1";
 
+  /* 当前 origin 到底有没有「老师配置过」的痕迹——按本机改过的那些键判断，
+     不看合并后的 config()：后者永远带着出厂 data.js 的样例班名，
+     用班名判断会把「刚导入了别的班」误当成空壳。
+     供 backup.js 的开机自动恢复区分两种情况：
+       · 本机从没配过（换浏览器/端口漂移后的新 origin，只有样例）→ 允许静默恢复
+       · 本机明确改过或导入过（哪怕班名和旧备份不同）→ 绝不自动覆盖 */
+  function hasLocalConfig() {
+    var keys = [KEY.config, KEY.texts, KEY.overrides, KEY.picked, KEY.schema];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], v = null;
+      /* 先看本次运行的内存兜底（存储写不进去时配置只留在 mem 里），
+         再看存储。漏掉 mem 会把「刚导入、存储没存住」误判成空壳。 */
+      if (Object.prototype.hasOwnProperty.call(mem, k)) v = mem[k];
+      else {
+        var raw = null;
+        try {
+          var s = root.localStorage;
+          if (s) raw = s.getItem(k);
+        } catch (e) { continue; }
+        if (raw == null || raw === "") continue;
+        try { v = JSON.parse(raw); } catch (e) { continue; }
+      }
+      /* 空对象不算配置过：清缓存后向导可能写入过 {} */
+      if (v && typeof v === "object" && Object.keys(v).length) return true;
+    }
+    return false;
+  }
+
   function exportAll() {
     /* 导出整份生效配置，不是只导本机改动：对方可能拿的是另一个包，
        少了这份，班级作息课表就接不上。 */
@@ -1723,6 +1751,7 @@
     fixGroupKeys: fixGroupKeys, auditPeople: auditPeople,
     schemaVersion: configVersion,
     exportAll: exportAll, importAll: importAll,
+    hasLocalConfig: hasLocalConfig,
     makeChallenge: makeChallenge, lockState: lockState,
     recordFail: recordFail, resetFail: resetFail,
     prefs: prefs, setPref: setPref
